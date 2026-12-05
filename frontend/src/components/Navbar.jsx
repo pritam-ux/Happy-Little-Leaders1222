@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Link, useNavigate } from 'react-router-dom';
+import { NavLink, Link, useNavigate, useLocation } from 'react-router-dom';
+import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '../context/AuthContext.jsx';
 import LogoLightbox from './LogoLightbox.jsx';
 
@@ -12,12 +13,19 @@ const links = [
   { to: '/contact', label: 'Contact' },
 ];
 
+const NAV_SPRING = { type: 'spring', stiffness: 420, damping: 34 };
+const MENU_ITEM = {
+  hidden: { opacity: 0, x: -12 },
+  show: { opacity: 1, x: 0, transition: { duration: 0.2 } },
+};
+
 export default function Navbar() {
   const [open, setOpen] = useState(false);
   const [logoOpen, setLogoOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
 
   useEffect(() => {
     function onScroll() { setScrolled(window.scrollY > 8); }
@@ -25,6 +33,17 @@ export default function Navbar() {
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
+
+  // Close the mobile drawer on navigation (back button included)
+  useEffect(() => { setOpen(false); }, [pathname]);
+
+  // Don't let the page scroll behind the open drawer
+  useEffect(() => {
+    if (!open) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = prev; };
+  }, [open]);
 
   function handleLogout() {
     logout();
@@ -38,51 +57,62 @@ export default function Navbar() {
       ? '/dashboard-teacher'
       : '/dashboard-parent';
 
+  // Once the page scrolls, the bar lifts off the edge into a floating glass
+  // panel. Not while the mobile menu is open: the drawer hangs below the bar.
+  const floating = scrolled && !open;
+
   return (
     <header
-      className={`sticky top-0 z-40 transition-all duration-300 ${
-        scrolled
-          ? 'bg-white/85 backdrop-blur-xl border-b border-ink/5'
-          : 'bg-white/70 backdrop-blur border-b border-transparent'
+      className={`sticky top-0 z-40 transition-[padding] duration-300 ${
+        floating ? 'nav-floating px-2 pt-2 sm:px-4' : ''
       }`}
-      style={scrolled ? { boxShadow: '0 10px 30px -10px rgba(31,42,68,0.18)' } : undefined}
     >
+      <div
+        className={`nav-panel mx-auto overflow-hidden ${
+          floating
+            ? 'rounded-2xl bg-white/75 backdrop-blur-xl ring-1 ring-white/70'
+            : scrolled
+            ? 'bg-white/85 backdrop-blur-xl border-b border-ink/5'
+            : 'bg-white/70 backdrop-blur border-b border-transparent'
+        }`}
+        style={{ maxWidth: floating ? '76rem' : '100%' }}
+      >
       <div
         aria-hidden="true"
         className="h-0.5 w-full"
-        style={{ background: 'linear-gradient(90deg, #FF6B6B 0%, #FF9F68 25%, #FFD93D 50%, #4ECDC4 75%, #6C63FF 100%)' }}
+        style={{ background: 'linear-gradient(90deg, #FF6A00 0%, #FFC21A 100%)' }}
       />
-      <div className={`section flex items-center justify-between transition-all ${scrolled ? 'py-2' : 'py-3'}`}>
-        <div className="flex items-center gap-2">
+      <div className={`section flex items-center justify-between gap-2 transition-all ${scrolled ? 'py-2' : 'py-3'}`}>
+        <div className="flex items-center gap-2 min-w-0">
           <button
             type="button"
             onClick={() => setLogoOpen(true)}
             aria-label="View logo"
-            className="relative rounded-2xl focus:outline-none focus:ring-2 focus:ring-brand/40"
+            className="relative flex-shrink-0 rounded-2xl focus:outline-none focus:ring-2 focus:ring-brand/40"
           >
             <span
               aria-hidden="true"
               className="absolute -inset-1 rounded-2xl blur-md opacity-50"
-              style={{ background: 'linear-gradient(135deg, #FF6B6B 0%, #FFD93D 50%, #4ECDC4 100%)' }}
+              style={{ background: 'linear-gradient(135deg, #FF6A00 0%, #FFC21A 100%)' }}
             />
             <img
               src="/logo.png"
               alt="Happy Little Leaders"
-              className="relative w-10 h-10 rounded-2xl object-cover transition hover:scale-105"
-              style={{ boxShadow: '0 18px 40px -12px rgba(255,107,107,0.45)' }}
+              className="relative w-9 h-9 xs:w-10 xs:h-10 rounded-2xl object-cover transition hover:scale-105"
+              style={{ boxShadow: '0 18px 40px -12px rgba(255, 106, 0,0.45)' }}
             />
           </button>
           <Link
             to="/"
             onClick={() => setOpen(false)}
-            className="font-display font-extrabold text-lg leading-none"
+            className="min-w-0 font-display font-extrabold text-[0.95rem] xs:text-base sm:text-lg leading-tight"
           >
-            <span className="gradient-text">Happy Little Leaders</span>
-            <span className="block text-xs font-semibold text-teal-600 mt-0.5">Born to Win</span>
+            <span className="gradient-text block truncate">Happy Little Leaders</span>
+            <span className="block text-[10px] xs:text-xs font-semibold text-teal-600 mt-0.5">Born to Win</span>
           </Link>
         </div>
 
-        <nav className="hidden md:flex items-center gap-1">
+        <nav className="hidden lg:flex items-center gap-1">
           {links.map((l) => (
             <NavLink
               key={l.to}
@@ -90,26 +120,36 @@ export default function Navbar() {
               end={l.to === '/'}
               className={({ isActive }) =>
                 `relative px-3 py-2 rounded-full text-sm font-semibold transition ${
-                  isActive ? 'text-brand bg-brand/10' : 'hover:bg-ink/5 text-ink/80'
+                  isActive ? 'text-brand-800' : 'hover:bg-ink/5 text-ink/80'
                 }`
               }
             >
               {({ isActive }) => (
                 <>
-                  {l.label}
-                  <span
-                    className={`pointer-events-none absolute left-3 right-3 -bottom-0.5 h-0.5 rounded-full origin-left transition-transform duration-300 ${
-                      isActive ? 'scale-x-100' : 'scale-x-0'
-                    }`}
-                    style={{ background: 'linear-gradient(90deg, #FF6B6B, #FF9F68, #FFD93D)' }}
-                  />
+                  {/* Pill + underline slide between links instead of popping in place */}
+                  {isActive && (
+                    <motion.span
+                      layoutId="nav-pill"
+                      className="absolute inset-0 rounded-full bg-brand/10"
+                      transition={NAV_SPRING}
+                    />
+                  )}
+                  <span className="relative">{l.label}</span>
+                  {isActive && (
+                    <motion.span
+                      layoutId="nav-underline"
+                      className="pointer-events-none absolute left-3 right-3 -bottom-0.5 h-0.5 rounded-full"
+                      style={{ background: 'linear-gradient(90deg, #FF6A00, #FF8F1F, #FFC21A)' }}
+                      transition={NAV_SPRING}
+                    />
+                  )}
                 </>
               )}
             </NavLink>
           ))}
         </nav>
 
-        <div className="hidden md:flex items-center gap-2">
+        <div className="hidden lg:flex items-center gap-2">
           {user ? (
             <>
               <Link to={dashboardPath} className="btn-secondary !py-2 !px-4 text-sm">
@@ -120,39 +160,67 @@ export default function Navbar() {
           ) : (
             <>
               <Link to="/login" className="btn-ghost !py-2 !px-4 text-sm">Login</Link>
-              <Link to="/admissions" className="btn-primary !py-2 !px-4 text-sm">Enroll Now</Link>
+              <Link to="/admissions" className="btn-primary !py-2 !px-4 text-sm whitespace-nowrap">Enroll Now</Link>
             </>
           )}
         </div>
 
         <button
           aria-label="Toggle menu"
-          className="md:hidden w-10 h-10 grid place-items-center rounded-xl border border-ink/10"
+          aria-expanded={open}
+          className="lg:hidden flex-shrink-0 w-11 h-11 grid place-items-center rounded-xl border border-ink/10 bg-white/80"
           onClick={() => setOpen((v) => !v)}
         >
-          <span className="text-2xl leading-none">{open ? '×' : '☰'}</span>
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.span
+              key={open ? 'close' : 'open'}
+              className="text-2xl leading-none"
+              initial={{ rotate: -90, opacity: 0 }}
+              animate={{ rotate: 0, opacity: 1 }}
+              exit={{ rotate: 90, opacity: 0 }}
+              transition={{ duration: 0.15 }}
+            >
+              {open ? '×' : '☰'}
+            </motion.span>
+          </AnimatePresence>
         </button>
+      </div>
       </div>
 
       <LogoLightbox open={logoOpen} onClose={() => setLogoOpen(false)} />
 
+      <AnimatePresence>
       {open && (
-        <div className="md:hidden border-t border-ink/5 bg-white">
-          <div className="section py-3 flex flex-col gap-1">
+        <motion.div
+          key="mobile-menu"
+          className="lg:hidden border-t border-ink/5 bg-white max-h-[calc(100dvh-4.5rem)] overflow-y-auto overscroll-contain"
+          initial={{ height: 0, opacity: 0 }}
+          animate={{ height: 'auto', opacity: 1 }}
+          exit={{ height: 0, opacity: 0 }}
+          transition={{ duration: 0.25, ease: [0.2, 0.8, 0.2, 1] }}
+        >
+          <motion.div
+            className="section py-3 flex flex-col gap-1"
+            initial="hidden"
+            animate="show"
+            variants={{ show: { transition: { staggerChildren: 0.04, delayChildren: 0.05 } } }}
+          >
             {links.map((l) => (
+              <motion.div key={l.to} className="flex flex-col" variants={MENU_ITEM}>
               <NavLink
                 key={l.to}
                 to={l.to}
                 end={l.to === '/'}
                 onClick={() => setOpen(false)}
                 className={({ isActive }) =>
-                  `px-3 py-2 rounded-xl font-semibold ${isActive ? 'bg-brand/10 text-brand' : 'hover:bg-ink/5'}`
+                  `px-3 py-3 rounded-xl font-semibold ${isActive ? 'bg-brand/10 text-brand-800' : 'hover:bg-ink/5'}`
                 }
               >
                 {l.label}
               </NavLink>
+              </motion.div>
             ))}
-            <div className="flex gap-2 pt-2">
+            <motion.div variants={MENU_ITEM} className="flex gap-2 pt-2 pb-[env(safe-area-inset-bottom)]">
               {user ? (
                 <>
                   <Link to={dashboardPath} onClick={() => setOpen(false)} className="btn-secondary flex-1 !py-2">My Dashboard</Link>
@@ -164,10 +232,11 @@ export default function Navbar() {
                   <Link to="/admissions" onClick={() => setOpen(false)} className="btn-primary flex-1 !py-2">Enroll</Link>
                 </>
               )}
-            </div>
-          </div>
-        </div>
+            </motion.div>
+          </motion.div>
+        </motion.div>
       )}
+      </AnimatePresence>
     </header>
   );
 }

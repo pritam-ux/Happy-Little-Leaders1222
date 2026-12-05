@@ -1,17 +1,25 @@
-const BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
-const DEMO_TOKEN = 'demo-mode-token';
+// Talks to the school API. The session lives in an httpOnly cookie set by the
+// server, so page scripts never hold a login token (nothing for an injected
+// script to steal). Same-origin by default: /api is forwarded to the API by
+// the dev server locally and by the host (Vercel/Netlify rewrite) in production.
+const BASE = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '');
+
+// Demo mode shows sample data without a server. It is a build-time switch
+// (VITE_DEMO_MODE=true) and is OFF unless set, so a production build can never
+// fall into it by accident.
+export const DEMO_MODE = import.meta.env.VITE_DEMO_MODE === 'true';
+const DEMO_FLAG = 'hll_demo_session';
 
 const STORE_INQUIRIES = 'hll_demo_inquiries';
 const STORE_VISITS = 'hll_demo_visits';
 const STORE_INQUIRIES_DEL = 'hll_demo_inquiries_deleted';
 const STORE_VISITS_DEL = 'hll_demo_visits_deleted';
 
-function getToken() {
-  return localStorage.getItem('hll_token');
+export function isDemoSession() {
+  try { return DEMO_MODE && localStorage.getItem(DEMO_FLAG) === '1'; } catch { return false; }
 }
-
-function isDemo() {
-  return getToken() === DEMO_TOKEN;
+export function setDemoSession(on) {
+  try { on ? localStorage.setItem(DEMO_FLAG, '1') : localStorage.removeItem(DEMO_FLAG); } catch {}
 }
 
 function today(offset = 0) {
@@ -35,7 +43,6 @@ function appendStore(key, item) {
 }
 
 const demoData = {
-  '/auth/me': () => ({ user: JSON.parse(localStorage.getItem('hll_user') || 'null') }),
   '/attendance': () => [
     { _id: 'a1', date: today(-1), status: 'present', classroom: 'Nursery A' },
     { _id: 'a2', date: today(-2), status: 'present', classroom: 'Nursery A' },
@@ -122,38 +129,60 @@ function mockResponse(path, method, body) {
 }
 
 async function tryFetch(path, opts) {
-  const res = await fetch(`${BASE}${path}`, opts);
-  const data = await res.json().catch(() => ({}));
+  let res;
+  try {
+    res = await fetch(`${BASE}${path}`, opts);
+  } catch {
+    const err = new Error("We couldn't reach the school's server. Check your connection and try again.");
+    err.network = true;
+    throw err;
+  }
+  // A real API reply is always JSON. Anything else (a web page from a
+  // misrouted /api, a proxy error page) means the request never reached the
+  // API, and must not be mistaken for success.
+  const isJson = (res.headers.get('content-type') || '').includes('application/json');
+  const data = isJson ? await res.json().catch(() => ({})) : {};
+  if (!isJson) {
+    const err = new Error("We couldn't reach the school's server. Please call us, or try again in a few minutes.");
+    err.status = res.status;
+    err.network = true;
+    throw err;
+  }
   if (!res.ok) {
     const err = new Error(data.message || `Request failed (${res.status})`);
     err.status = res.status;
+    // Gateway errors (and the dev proxy's bare 500 when no API is running) mean "no server", not "bad request"
+    err.network = [502, 503, 504].includes(res.status) || (DEMO_MODE && res.status === 500 && !data.message);
+    err.field = data.field;
     throw err;
   }
   return data;
 }
 
+// `auth` is kept for readability at call sites; the cookie is sent either way.
 export async function api(path, { method = 'GET', body, auth = false, headers = {} } = {}) {
-  if (auth && isDemo()) {
+  if (auth && isDemoSession()) {
     const data = mockResponse(path, method, body);
     if (data !== null) return data;
   }
 
-  const opts = { method, headers: { 'Content-Type': 'application/json', ...headers } };
-  if (body !== undefined) opts.body = JSON.stringify(body);
-  if (auth) {
-    const token = getToken();
-    if (token && token !== DEMO_TOKEN) opts.headers.Authorization = `Bearer ${token}`;
+  const opts = { method, credentials: 'include', headers: { ...headers } };
+  if (body !== undefined) {
+    opts.headers['Content-Type'] = 'application/json';
+    opts.body = JSON.stringify(body);
   }
 
-  if (method === 'POST' && (path === '/inquiries' || path === '/visits' || path === '/newsletter')) {
-    try {
-      return await tryFetch(path, opts);
-    } catch (err) {
+  try {
+    return await tryFetch(path, opts);
+  } catch (err) {
+    // Demo builds only: with no server running, keep the public forms working
+    // against sample storage. A real build always shows the error instead, so
+    // an enquiry can never look sent when it was not.
+    const isPublicForm = method === 'POST' && (path === '/inquiries' || path === '/visits' || path === '/newsletter');
+    if (DEMO_MODE && err.network && isPublicForm) {
       const fallback = mockResponse(path, method, body);
       if (fallback !== null) return fallback;
-      throw err;
     }
+    throw err;
   }
-
-  return tryFetch(path, opts);
 }

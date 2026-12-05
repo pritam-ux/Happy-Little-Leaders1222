@@ -1,48 +1,67 @@
 const router = require('express').Router();
+const bcrypt = require('bcryptjs');
 const User = require('../models/User');
-const { signToken, requireAuth } = require('../middleware/auth');
+const { setSession, clearSession, requireAuth } = require('../middleware/auth');
+const { schemas, validate, wrap } = require('../lib/validate');
+const limits = require('../lib/limits');
 
-router.post('/register', async (req, res) => {
-  try {
-    const { name, email, password, role, childName, classroom, phone } = req.body;
-    if (!name || !email || !password) {
-      return res.status(400).json({ message: 'name, email and password are required' });
-    }
-    const existing = await User.findOne({ email: email.toLowerCase() });
-    if (existing) return res.status(409).json({ message: 'Email already registered' });
+const BAD_LOGIN = 'Email or password is incorrect';
+// Compared against when the email is unknown, so a missing account takes as
+// long to reject as a wrong password (no way to probe which emails exist).
+const DUMMY_HASH = bcrypt.hashSync('no-such-account', 12);
 
-    const allowedRole = ['parent', 'teacher'].includes(role) ? role : 'parent';
-    const passwordHash = await User.hashPassword(password);
-    const user = await User.create({
-      name,
-      email: email.toLowerCase(),
-      passwordHash,
-      role: allowedRole,
-      childName,
-      classroom,
-      phone,
-    });
-    const token = signToken(user);
-    res.status(201).json({ token, user: user.toSafeJSON() });
-  } catch (err) {
-    res.status(500).json({ message: err.message });
+// Public sign-up always creates a parent account. Teachers and admins are
+// created by an admin (POST /api/users), never by ticking a box on a form.
+router.post('/register', limits.register, validate(schemas.register), wrap(async (req, res) => {
+  const { name, email, password, childName, phone } = req.valid.body;
+  if (await User.exists({ email })) return res.status(409).json({ message: 'An account with this email already exists' });
+  const user = await User.create({ name, email, passwordHash: await User.hashPassword(password), role: 'parent', childName, phone });
+  setSession(res, user);
+  res.status(201).json({ user: user.toSafeJSON() });
+}));
+
+router.post('/login', limits.login, validate(schemas.login), wrap(async (req, res) => {
+  const { email, password } = req.valid.body;
+  const user = await User.findOne({ email });
+  if (!user) {
+    await bcrypt.compare(password, DUMMY_HASH);
+    return res.status(401).json({ message: BAD_LOGIN });
   }
+  if (user.isLocked()) {
+    return res.status(429).json({ message: `Too many wrong passwords. This account is locked for ${User.LOCK_MINUTES} minutes.` });
+  }
+  if (!(await user.verifyPassword(password))) {
+    await user.recordFailedLogin();
+    return res.status(401).json({ message: BAD_LOGIN });
+  }
+  await user.recordLogin();
+  setSession(res, user);
+  res.json({ user: user.toSafeJSON() });
+}));
+
+router.post('/logout', (_req, res) => {
+  clearSession(res);
+  res.json({ ok: true });
 });
 
-router.post('/login', async (req, res) => {
-  try {
-    const { email, password } = req.body;
-    if (!email || !password) return res.status(400).json({ message: 'email and password required' });
-    const user = await User.findOne({ email: email.toLowerCase() });
-    if (!user) return res.status(401).json({ message: 'Invalid credentials' });
-    const ok = await user.verifyPassword(password);
-    if (!ok) return res.status(401).json({ message: 'Invalid credentials' });
-    const token = signToken(user);
-    res.json({ token, user: user.toSafeJSON() });
-  } catch (err) {
-    res.status(500).json({ message: err.message });
-  }
-});
+// Ends every session for this account, on every device.
+router.post('/logout-all', requireAuth, wrap(async (req, res) => {
+  req.user.tokenVersion = (req.user.tokenVersion || 0) + 1;
+  await req.user.save();
+  clearSession(res);
+  res.json({ ok: true });
+}));
+
+router.post('/change-password', requireAuth, limits.login, validate(schemas.changePassword), wrap(async (req, res) => {
+  const { currentPassword, newPassword } = req.valid.body;
+  if (!(await req.user.verifyPassword(currentPassword))) return res.status(401).json({ message: 'Current password is incorrect' });
+  req.user.passwordHash = await User.hashPassword(newPassword);
+  req.user.passwordChangedAt = new Date();
+  req.user.tokenVersion = (req.user.tokenVersion || 0) + 1; // signs out other devices
+  await req.user.save();
+  setSession(res, req.user);
+  res.json({ ok: true });
+}));
 
 router.get('/me', requireAuth, (req, res) => {
   res.json({ user: req.user.toSafeJSON() });

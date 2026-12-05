@@ -1,0 +1,4 @@
+// Prints fresh secrets for the environment. Run: npm run keygen
+const crypto = require('crypto');
+console.log(`JWT_SECRET=${crypto.randomBytes(48).toString('base64url')}`);
+console.log(`DATA_ENCRYPTION_KEY=${crypto.randomBytes(32).toString('hex')}`);

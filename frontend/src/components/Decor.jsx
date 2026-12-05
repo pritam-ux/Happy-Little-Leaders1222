@@ -5,7 +5,7 @@ const TONES = {
   teal: 'bg-teal/40',
   indigo: 'bg-indigo2/40',
   leaf: 'bg-leaf/35',
-  pink: 'bg-pink-300/45',
+  pink: 'bg-gold/45',
 };
 
 export function Blob({ tone = 'brand', className = '', size = 'w-72 h-72', animate = true, style }) {
@@ -48,7 +48,7 @@ export function WaveDivider({ from = '#FFF8F0', to = '#FFFCF5', flip = false, he
   );
 }
 
-export function CurveDivider({ from = '#FFF8F0', to = '#FAFAFF', flip = false }) {
+export function CurveDivider({ from = '#FFF8F0', to = '#FFFBF2', flip = false }) {
   return (
     <div aria-hidden="true" className="relative -mb-px leading-[0]" style={{ background: from }}>
       <svg
@@ -69,7 +69,7 @@ export function GradientStripe({ className = '' }) {
       aria-hidden="true"
       className={`h-1 w-full ${className}`}
       style={{
-        background: 'linear-gradient(90deg, #FF6B6B 0%, #FF9F68 25%, #FFD93D 50%, #4ECDC4 75%, #6C63FF 100%)',
+        background: 'linear-gradient(90deg, #FF6A00 0%, #FFC21A 100%)',
       }}
     />
   );
@@ -81,7 +81,7 @@ export function DotGrid({ className = '' }) {
       aria-hidden="true"
       className={`pointer-events-none absolute inset-0 opacity-30 ${className}`}
       style={{
-        backgroundImage: 'radial-gradient(rgba(108,99,255,0.25) 1.5px, transparent 1.5px)',
+        backgroundImage: 'radial-gradient(rgba(242, 92, 0,0.25) 1.5px, transparent 1.5px)',
         backgroundSize: '22px 22px',
       }}
     />

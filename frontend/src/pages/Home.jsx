@@ -1,21 +1,33 @@
 import { Link } from 'react-router-dom';
-import { useEffect, useState } from 'react';
-import { motion } from 'framer-motion';
+import { useEffect, useRef, useState } from 'react';
+import {
+  AnimatePresence,
+  frame,
+  motion,
+  useMotionValue,
+  useReducedMotion,
+  useScroll,
+  useSpring,
+  useTransform,
+} from 'framer-motion';
 import SectionTitle from '../components/SectionTitle.jsx';
 import HeroCarousel from '../components/HeroCarousel.jsx';
+import Sunburst from '../components/Sunburst.jsx';
+import Ticker from '../components/Ticker.jsx';
 import SmartImage from '../components/SmartImage.jsx';
 import AnimatedCounter from '../components/AnimatedCounter.jsx';
 import { Blob, Sparkle, WaveDivider, CurveDivider, GradientStripe, DotGrid } from '../components/Decor.jsx';
-import { BRANCHES, PHONES } from '../config.js';
+import { BRANCHES, PHONES, WHATSAPP_URL } from '../config.js';
+import { PhoneIcon, WhatsAppIcon } from '../components/BrandIcons.jsx';
 import {
   HERO_SLIDES,
   ACTIVITY_IMAGES,
-  SAFETY_IMAGES,
   DAYCARE_IMAGES,
   FOUNDER_IMAGE,
   TOUR_THUMB,
   TOUR_VIDEO_ID,
 } from '../lib/images.js';
+import { PLAY } from '../lib/palette.js';
 
 const stats = [
   { value: 50, suffix: '+', label: 'Happy Students', tone: 'brand' },
@@ -32,65 +44,48 @@ const STAT_TONE = {
 };
 
 const compareRows = [
-  { feature: 'Small Class Sizes', hll: true, typical: false },
-  { feature: 'CCTV Monitoring (All Areas)', hll: true, typical: false },
-  { feature: 'In-house Daycare Facility', hll: true, typical: false },
-  { feature: 'Qualified, Trained Teachers', hll: true, typical: true },
-  { feature: 'Daily Parent Communication', hll: true, typical: false },
-  { feature: 'Strict Hygiene Standards', hll: true, typical: false },
+  { feature: 'Small Class Sizes', hll: true, typical: false, icon: '👧', tone: 'berry' },
+  { feature: 'CCTV Monitoring (All Areas)', hll: true, typical: false, icon: '📹', tone: 'sky' },
+  { feature: 'In-house Daycare Facility', hll: true, typical: false, icon: '🏡', tone: 'sun' },
+  { feature: 'Qualified, Trained Teachers', hll: true, typical: true, icon: '🎓', tone: 'grape' },
+  { feature: 'Daily Parent Communication', hll: true, typical: false, icon: '💬', tone: 'mint' },
+  { feature: 'Strict Hygiene Standards', hll: true, typical: false, icon: '🧼', tone: 'tangerine' },
 ];
 
 const activities = [
-  { key: 'story', title: 'Story Reading', body: 'Daily story circles in English and Hindi.', tone: 'brand' },
-  { key: 'art', title: 'Art & Craft', body: 'Crayon, paint and clay for creativity.', tone: 'coral' },
-  { key: 'music', title: 'Music & Dance', body: 'Rhythm games and singalongs.', tone: 'gold' },
-  { key: 'outdoor', title: 'Outdoor Play', body: 'Safe outdoor time and team games.', tone: 'leaf' },
-  { key: 'rhymes', title: 'Rhymes', body: 'Action rhymes for language & memory.', tone: 'teal' },
-  { key: 'sensory', title: 'Sensory Activities', body: 'Touch, sound and texture play.', tone: 'indigo' },
-  { key: 'festival', title: 'Festival Celebrations', body: 'Diwali, Pongal, Christmas — every story.', tone: 'brand' },
-  { key: 'speaking', title: 'Public Speaking', body: 'Show & tell builds early confidence.', tone: 'coral' },
+  { key: 'story', title: 'Story Reading', icon: '📖', body: 'Daily story circles in English and Hindi.', why: 'Grows vocabulary and listening.', tone: 'grape' },
+  { key: 'art', title: 'Art & Craft', icon: '🎨', body: 'Crayon, paint and clay for creativity.', why: 'Builds the grip for writing.', tone: 'berry' },
+  { key: 'music', title: 'Music & Dance', icon: '🎹', body: 'Rhythm games and singalongs.', why: 'Rhythm is early maths in disguise.', tone: 'sky' },
+  { key: 'outdoor', title: 'Outdoor Play', icon: '🌳', body: 'Safe outdoor time and team games.', why: 'Balance, teamwork and fresh air.', tone: 'mint' },
+  { key: 'rhymes', title: 'Rhymes', icon: '🎶', body: 'Action rhymes for language & memory.', why: 'Words stick when bodies move.', tone: 'sun' },
+  { key: 'sensory', title: 'Sensory Activities', icon: '🧩', body: 'Touch, sound and texture play.', why: 'Hands-on is brains-on.', tone: 'tangerine' },
+  { key: 'festival', title: 'Festival Celebrations', icon: '🪔', body: 'Diwali, Pongal, Christmas — every story.', why: 'Belonging, culture and joy.', tone: 'berry' },
+  { key: 'speaking', title: 'Public Speaking', icon: '🎤', body: 'Show & tell builds early confidence.', why: 'Small voices, big confidence.', tone: 'grape' },
 ];
 
-const ACTIVITY_TONE = {
-  brand: 'from-brand to-coral',
-  coral: 'from-coral to-gold',
-  gold: 'from-gold to-coral',
-  leaf: 'from-leaf to-teal',
-  teal: 'from-teal to-indigo2',
-  indigo: 'from-indigo2 to-teal',
-};
-
 const reviews = [
-  { name: 'Sneha R.', rating: 5, text: 'My daughter looks forward to school every morning. The teachers are wonderful and the activities are so creative!' },
-  { name: 'Arjun K.', rating: 5, text: 'A truly safe and loving environment. We love the regular updates from the parent dashboard.' },
-  { name: 'Priya M.', rating: 5, text: "Beautiful campus, fantastic curriculum. We can see real growth in our son's confidence." },
-  { name: 'Ramesh G.', rating: 5, text: 'The daycare facility is a blessing for working parents. Truly motherly care.' },
-  { name: 'Lakshmi V.', rating: 4, text: 'Wonderful teachers, lovely festivals. Our little one is thriving here.' },
+  { name: 'Sneha R.', rating: 5, text: 'My daughter looks forward to school every morning. The teachers are wonderful and the activities are so creative!', tone: 'berry' },
+  { name: 'Arjun K.', rating: 5, text: 'A truly safe and loving environment. We love the regular updates from the parent dashboard.', tone: 'sky' },
+  { name: 'Priya M.', rating: 5, text: "Beautiful campus, fantastic curriculum. We can see real growth in our son's confidence.", tone: 'grape' },
+  { name: 'Ramesh G.', rating: 5, text: 'The daycare facility is a blessing for working parents. Truly motherly care.', tone: 'mint' },
+  { name: 'Lakshmi V.', rating: 4, text: 'Wonderful teachers, lovely festivals. Our little one is thriving here.', tone: 'sun' },
 ];
 
 const safetyItems = [
-  { key: 'cctv', title: 'CCTV Surveillance', body: '24x7 cameras across classrooms, corridors and play areas.', tone: 'brand' },
-  { key: 'sanitize', title: 'Daily Sanitization', body: 'Toys, surfaces and washrooms sanitized throughout the day.', tone: 'teal' },
-  { key: 'caregivers', title: 'Trained Caregivers', body: 'First-aid certified staff trained in child psychology.', tone: 'gold' },
-  { key: 'entry', title: 'Secure Campus Entry', body: 'Visitor logs, ID checks and child handover protocols.', tone: 'indigo' },
-  { key: 'snacks', title: 'Healthy Snacks', body: 'Wholesome, nutritionist-approved options every day.', tone: 'leaf' },
-  { key: 'emergency', title: 'Emergency Preparedness', body: 'Fire drills, first-aid kits, evacuation plans in place.', tone: 'coral' },
+  { key: 'cctv', title: 'CCTV Surveillance', body: '24x7 cameras across classrooms, corridors and play areas.', icon: '📹', tone: 'sky' },
+  { key: 'sanitize', title: 'Daily Sanitization', body: 'Toys, surfaces and washrooms sanitized throughout the day.', icon: '🧼', tone: 'mint' },
+  { key: 'caregivers', title: 'Trained Caregivers', body: 'First-aid certified staff trained in child psychology.', icon: '🩺', tone: 'berry' },
+  { key: 'entry', title: 'Secure Campus Entry', body: 'Visitor logs, ID checks and child handover protocols.', icon: '🔐', tone: 'grape' },
+  { key: 'snacks', title: 'Healthy Snacks', body: 'Wholesome, nutritionist-approved options every day.', icon: '🍎', tone: 'sun' },
+  { key: 'emergency', title: 'Emergency Preparedness', body: 'Fire drills, first-aid kits, evacuation plans in place.', icon: '🚒', tone: 'tangerine' },
 ];
-
-const SAFE_RING = {
-  brand: 'ring-brand/30 bg-brand/10 text-brand',
-  teal: 'ring-teal/30 bg-teal/10 text-teal-600',
-  gold: 'ring-gold/40 bg-gold/15 text-amber-600',
-  indigo: 'ring-indigo2/30 bg-indigo2/10 text-indigo2-600',
-  leaf: 'ring-leaf/30 bg-leaf/10 text-leaf-600',
-  coral: 'ring-coral/30 bg-coral/10 text-coral-600',
-};
 
 export default function Home() {
   return (
     <>
       <GradientStripe />
       <Hero />
+      <Ticker items={['Playgroup', 'Nursery', 'LKG', 'UKG', 'Daycare', 'Admissions open for 2026–27', 'Two campuses in Hyderabad']} />
       <AdmissionsBanner />
       <FounderSection />
       <WhyChooseUs />
@@ -105,40 +100,116 @@ export default function Home() {
   );
 }
 
-function Hero() {
-  return (
-    <section className="relative overflow-hidden bg-section-warm">
-      <Blob tone="brand" size="w-96 h-96" className="-top-24 -left-24" />
-      <Blob tone="gold" size="w-80 h-80" className="-top-10 right-0" style={{ animationDelay: '-4s' }} />
-      <Blob tone="teal" size="w-96 h-96" className="-bottom-32 -right-24" style={{ animationDelay: '-8s' }} />
-      <Blob tone="indigo" size="w-72 h-72" className="bottom-10 left-1/4" style={{ animationDelay: '-2s' }} />
+const HERO_SPRING = { stiffness: 110, damping: 18, mass: 0.6 };
+const HERO_WORDS = [
+  { text: 'Where' }, { text: 'little' }, { text: 'dreamers', accent: true },
+  { text: 'become' }, { text: 'leaders.', accent: true },
+];
+const HERO_GROUP = { hidden: {}, show: { transition: { staggerChildren: 0.09, delayChildren: 0.55 } } };
+const HERO_WORD = {
+  hidden: { y: '115%', rotate: 8 },
+  show: { y: 0, rotate: 0, transition: { type: 'spring', stiffness: 170, damping: 18 } },
+};
+const HERO_RISE = {
+  hidden: { opacity: 0, y: 22 },
+  show: { opacity: 1, y: 0, transition: { type: 'spring', bounce: 0.2, visualDuration: 0.5 } },
+};
+const HERO_POP = {
+  hidden: { opacity: 0, scale: 0.5, rotate: -8 },
+  show: { opacity: 1, scale: 1, rotate: 0, transition: { type: 'spring', stiffness: 420, damping: 16 } },
+};
 
-      <div className="section py-10 sm:py-14 md:py-20 lg:py-24 grid md:grid-cols-2 gap-8 md:gap-10 items-center relative">
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }}>
-          <span className="chip-gold inline-flex items-center gap-2">
-            <Sparkle size={12} /> Admissions Open · 2026–27
-          </span>
-          <h1 className="heading hero-title mt-4">
-            Where little
-            <span className="gradient-text"> dreamers </span>
-            become
-            <span className="gradient-text-cool"> leaders</span>.
+/**
+ * Pointer position over the hero, as springs from -0.5 to 0.5 on each axis.
+ * Mouse only; stays at 0 on touch devices and for reduced-motion users.
+ * (Pattern from Motion's "follow pointer with spring" example.)
+ */
+function useHeroPointer(ref) {
+  const reduce = useReducedMotion();
+  const px = useMotionValue(0);
+  const py = useMotionValue(0);
+  const x = useSpring(px, HERO_SPRING);
+  const y = useSpring(py, HERO_SPRING);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || reduce || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return undefined;
+    const onMove = (e) => {
+      frame.read(() => {
+        const r = el.getBoundingClientRect();
+        px.set((e.clientX - r.left) / r.width - 0.5);
+        py.set((e.clientY - r.top) / r.height - 0.5);
+      });
+    };
+    const onLeave = () => {
+      px.set(0);
+      py.set(0);
+    };
+    el.addEventListener('pointermove', onMove);
+    el.addEventListener('pointerleave', onLeave);
+    return () => {
+      el.removeEventListener('pointermove', onMove);
+      el.removeEventListener('pointerleave', onLeave);
+    };
+  }, [ref, reduce, px, py]);
+
+  return { x, y };
+}
+
+function Hero() {
+  const ref = useRef(null);
+  const reduce = useReducedMotion();
+  const pointer = useHeroPointer(ref);
+  // 0 when the hero is fully on screen, 1 once it has scrolled away
+  const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end start'] });
+  const scroll = useSpring(scrollYProgress, { stiffness: 140, damping: 24 });
+  const depth = reduce ? 0 : 1;
+
+  // Far layer: background shapes drift against the pointer and sink on scroll
+  const farX = useTransform(pointer.x, (v) => v * -36 * depth);
+  const farY = useTransform([pointer.y, scroll], ([p, s]) => (p * -36 + s * 140) * depth);
+  // Middle layer: the photo frame turns in 3D toward the pointer and tips back as you scroll
+  // (on phones, the scroll part alone gives the depth)
+  const sunY = useTransform(() => `calc(-50% - ${scroll.get() * 120 * depth}px)`);
+  const tiltY = useTransform(pointer.x, (v) => v * 14 * depth);
+  const tiltX = useTransform([pointer.y, scroll], ([p, s]) => (p * -12 + s * 16) * depth);
+
+  return (
+    <section ref={ref} className="relative overflow-hidden bg-section-warm">
+      <motion.div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ x: farX, y: farY }}>
+        <Blob tone="gold" size="w-96 h-96" className="-top-24 -left-24" />
+        <Blob tone="brand" size="w-72 h-72" className="bottom-10 left-1/4" style={{ animationDelay: '-2s' }} />
+      </motion.div>
+
+      <div className="section py-10 sm:py-14 md:py-20 lg:py-24 grid lg:grid-cols-2 gap-8 lg:gap-10 items-center relative">
+        <motion.div className="relative z-10" initial="hidden" animate="show" variants={HERO_GROUP} data-no-reveal>
+          <motion.span className="chip-gold inline-flex items-center gap-2" variants={HERO_POP}>
+            <Sparkle size={12} className="text-ink" /> Admissions open for 2026–27
+          </motion.span>
+          <h1 className="heading hero-title mt-4" aria-label="Where little dreamers become leaders.">
+            {HERO_WORDS.map((w, i) => (
+              <span key={i} className="inline-block overflow-hidden align-bottom pb-[0.14em] -mb-[0.14em]" aria-hidden="true">
+                <motion.span className={`inline-block origin-bottom-left ${w.accent ? 'gradient-text' : ''}`} variants={HERO_WORD}>
+                  {w.text}{i < HERO_WORDS.length - 1 ? '\u00A0' : ''}
+                </motion.span>
+              </span>
+            ))}
           </h1>
-          <p className="mt-5 body-fluid text-ink/70 max-w-xl">
-            A joyful, premium preschool in Hyderabad with two campuses.
-            <span className="font-semibold text-ink"> Born to Win </span>— every child, every day.
-          </p>
-          <div className="mt-6 sm:mt-7 flex flex-wrap gap-3">
-            <Link to="/contact#book-visit" className="btn-primary w-full xs:w-auto">📅 Book a Campus Visit</Link>
-            <Link to="/admissions" className="btn-cool w-full xs:w-auto">🎉 Admissions Open</Link>
-          </div>
+          <motion.p className="mt-5 body-fluid text-ink/75 max-w-xl" variants={HERO_RISE}>
+            A joyful preschool and daycare in Hyderabad, with two campuses.
+            <span className="font-bold text-ink"> Born to Win</span>, every child, every day.
+          </motion.p>
+          <motion.div className="mt-6 sm:mt-7 flex flex-wrap gap-4" variants={HERO_RISE}>
+            <Link to="/contact#book-visit" className="btn-primary w-full xs:w-auto">Book a campus visit</Link>
+            <Link to="/admissions" className="btn-cool w-full xs:w-auto">See admissions</Link>
+          </motion.div>
 
           <div className="mt-8 sm:mt-10 grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
             {stats.map((s) => (
               <div
                 key={s.label}
                 className={`relative rounded-2xl bg-white/85 backdrop-blur p-2.5 sm:p-3 text-center border border-white/70 hover-lift`}
-                style={{ boxShadow: '0 12px 24px -16px rgba(31,42,68,0.25)' }}
+                style={{ boxShadow: '0 12px 24px -16px rgba(15, 45, 74,0.25)' }}
               >
                 <div className={`mx-auto w-9 h-9 sm:w-10 sm:h-10 rounded-xl grid place-items-center mb-1 ${STAT_TONE[s.tone].bg}`}>
                   <Sparkle size={14} className={STAT_TONE[s.tone].text} />
@@ -152,39 +223,54 @@ function Hero() {
           </div>
         </motion.div>
 
+        {/* perspective lives on this wrapper so the badges below can sit at real depth (translateZ) */}
+        <div className="relative mx-2 sm:mx-auto w-auto sm:w-full max-w-xl lg:max-w-none" style={{ perspective: 1200 }}>
+        {/* The logo's sun, rising behind the photos; it climbs a little as you scroll */}
+        <motion.div className="absolute left-1/2 top-1/2 -z-0 w-[150%] max-w-[52rem] aspect-square" style={{ x: '-50%', y: sunY }}>
+          <Sunburst className="h-full w-full" />
+        </motion.div>
         <motion.div
-          initial={{ opacity: 0, scale: 0.95 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.7, delay: 0.1 }}
-          className="relative mx-2 sm:mx-0"
+          initial={{ opacity: 0, scale: 0.8, y: 60 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          transition={{ type: 'spring', stiffness: 90, damping: 16, delay: 0.5 }}
+          className="relative"
+          style={{ rotateX: tiltX, rotateY: tiltY, transformStyle: 'preserve-3d' }}
         >
           <HeroCarousel slides={HERO_SLIDES} />
 
-          <div className="hidden sm:flex absolute -left-4 -bottom-6 rounded-2xl px-3 py-2.5 lg:px-4 lg:py-3 items-center gap-2 lg:gap-3 animate-float text-white"
-               style={{ background: 'linear-gradient(135deg, #FF6B6B 0%, #FF9F68 100%)', boxShadow: '0 25px 50px -12px rgba(255,107,107,0.45)' }}>
+          {/* Near layer: badges float in front of the photo, so they shift more as it turns */}
+          <div className="hidden sm:block absolute -left-4 -bottom-6" style={{ transform: 'translateZ(70px)' }}>
+          <div className="flex rounded-2xl px-3 py-2.5 lg:px-4 lg:py-3 items-center gap-2 lg:gap-3 animate-float text-white"
+               style={{ background: 'linear-gradient(135deg, #FF6A00 0%, #FF8F1F 100%)', boxShadow: '0 25px 50px -12px rgba(255, 106, 0,0.45)' }}>
             <span className="text-xl lg:text-2xl">🏆</span>
             <div className="text-xs lg:text-sm">
               <div className="font-bold">4+ Years</div>
               <div className="opacity-90">Experience</div>
             </div>
           </div>
-          <div className="absolute right-2 sm:-right-3 top-4 sm:top-6 rounded-2xl bg-white px-3 py-2 sm:px-4 sm:py-3 flex items-center gap-2 sm:gap-3 ring-1 ring-gold/40"
-               style={{ boxShadow: '0 25px 50px -12px rgba(255,217,61,0.45)' }}>
-            <span className="text-xl sm:text-2xl">⭐</span>
-            <div className="text-xs sm:text-sm">
-              <div className="font-bold text-amber-600">4.9/5</div>
-              <div className="text-ink/60">Parent rating</div>
+          </div>
+          <div className="absolute right-1 sm:-right-3 top-3 sm:top-6" style={{ transform: 'translateZ(50px)' }}>
+          <div className="rounded-2xl bg-white px-2.5 py-1.5 sm:px-4 sm:py-3 flex items-center gap-1.5 sm:gap-3 ring-1 ring-gold/40"
+               style={{ boxShadow: '0 25px 50px -12px rgba(255, 194, 26,0.45)' }}>
+            <span className="text-base sm:text-2xl">⭐</span>
+            <div className="text-[11px] sm:text-sm leading-tight">
+              <div className="font-bold text-brand-700">4.9/5</div>
+              <div className="text-ink/70">Parent rating</div>
             </div>
           </div>
-          <div className="hidden md:flex absolute right-6 -bottom-4 rounded-2xl px-3 py-2.5 lg:px-4 lg:py-3 items-center gap-2 lg:gap-3 animate-float text-white"
-               style={{ background: 'linear-gradient(135deg, #4ECDC4 0%, #6C63FF 100%)', boxShadow: '0 25px 50px -12px rgba(78,205,196,0.45)', animationDelay: '1s' }}>
+          </div>
+          <div className="hidden md:block absolute right-6 -bottom-4" style={{ transform: 'translateZ(90px)' }}>
+          <div className="flex rounded-2xl px-3 py-2.5 lg:px-4 lg:py-3 items-center gap-2 lg:gap-3 animate-float text-white"
+               style={{ background: 'linear-gradient(135deg, #FFB000 0%, #F25C00 100%)', boxShadow: '0 25px 50px -12px rgba(255, 176, 0,0.45)', animationDelay: '1s' }}>
             <span className="text-xl lg:text-2xl">👩‍🏫</span>
             <div className="text-xs lg:text-sm">
               <div className="font-bold">Qualified</div>
               <div className="opacity-90">Teachers</div>
             </div>
           </div>
+          </div>
         </motion.div>
+        </div>
       </div>
 
       <WaveDivider from="transparent" to="#FFFCF5" height={70} />
@@ -202,8 +288,8 @@ function AdmissionsBanner() {
   return (
     <section className="bg-section-cream py-10">
       <div className="section">
-        <div className="relative overflow-hidden rounded-[2rem] p-8 md:p-10 text-ink ring-1 ring-brand/15"
-             style={{ background: 'linear-gradient(120deg, #FFE0E0 0%, #FFF5C2 35%, #D6F6F3 70%, #E4E1FF 100%)', backgroundSize: '220% 220%', animation: 'shimmer 10s ease-in-out infinite', boxShadow: '0 25px 60px -20px rgba(255,107,107,0.25)' }}>
+        <div className="relative overflow-hidden rounded-[1.5rem] sm:rounded-[2rem] p-5 sm:p-8 md:p-10 text-ink ring-1 ring-brand/15"
+             style={{ background: 'linear-gradient(120deg, #FFE4C7 0%, #FFF1C2 100%)', backgroundSize: '220% 220%', animation: 'shimmer 10s ease-in-out infinite', boxShadow: '0 25px 60px -20px rgba(255, 106, 0,0.25)' }}>
           <div className="absolute -top-16 -right-16 w-56 h-56 rounded-full bg-brand/15 blur-2xl" />
           <div className="absolute -bottom-16 -left-10 w-64 h-64 rounded-full bg-indigo2/15 blur-2xl" />
           <div className="absolute top-4 left-4 opacity-70"><Sparkle size={18} className="text-brand" /></div>
@@ -212,17 +298,17 @@ function AdmissionsBanner() {
 
           <div className="relative grid md:grid-cols-3 gap-6 items-center">
             <div className="md:col-span-2">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white text-brand text-sm font-bold ring-2 ring-brand/30 animate-pulseSoft">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white text-brand-700 text-sm font-bold ring-2 ring-brand/30 animate-pulseSoft">
                 🎉 Admissions Open
               </div>
-              <h2 className="font-display font-extrabold text-3xl md:text-4xl mt-3 text-ink">
+              <h2 className="font-display font-extrabold text-2xl sm:text-3xl md:text-4xl mt-3 text-ink">
                 Reserve your child's seat for <span className="gradient-text">2026–27</span>
               </h2>
               <ul className="mt-4 grid sm:grid-cols-2 gap-x-6 gap-y-2.5 text-ink">
                 {perks.map((p) => (
                   <li key={p} className="flex items-center gap-2">
                     <span className="w-6 h-6 grid place-items-center rounded-full text-white font-bold text-xs flex-shrink-0"
-                          style={{ background: 'linear-gradient(135deg, #FF6B6B 0%, #FF9F68 100%)', boxShadow: '0 6px 16px -6px rgba(255,107,107,0.55)' }}>✓</span>
+                          style={{ background: 'linear-gradient(135deg, #FF6A00 0%, #FF8F1F 100%)', boxShadow: '0 6px 16px -6px rgba(255, 106, 0,0.55)' }}>✓</span>
                     <span className="font-semibold">{p}</span>
                   </li>
                 ))}
@@ -256,25 +342,25 @@ function FounderSection() {
       <Blob tone="gold" size="w-80 h-80" className="-top-20 left-10" />
       <Blob tone="coral" size="w-72 h-72" className="bottom-10 -right-20" style={{ animationDelay: '-6s' }} />
 
-      <div className="section py-16 relative">
+      <div className="section py-10 sm:py-16 relative">
         <SectionTitle eyebrow="Meet our founder" title="A vision built on love & learning" />
         <div className="grid md:grid-cols-5 gap-8 items-center">
           <div className="md:col-span-2 relative">
             <div className="absolute -inset-4 rounded-[2.5rem] -z-0"
-                 style={{ background: 'linear-gradient(135deg, #FF6B6B 0%, #FF9F68 50%, #FFD93D 100%)', opacity: 0.25, filter: 'blur(20px)' }} />
+                 style={{ background: 'linear-gradient(135deg, #FF6A00 0%, #FF8F1F 50%, #FFC21A 100%)', opacity: 0.25, filter: 'blur(20px)' }} />
             <div className="relative aspect-[4/5] rounded-[2rem] overflow-hidden bg-gradient-to-br from-peach to-sun"
-                 style={{ boxShadow: '0 40px 80px -30px rgba(31,42,68,0.4)' }}>
+                 style={{ boxShadow: '0 40px 80px -30px rgba(15, 45, 74,0.4)' }}>
               <SmartImage src={FOUNDER_IMAGE} alt="Anupama Iyalapaka — Founder" wrapClassName="w-full h-full" />
             </div>
             <div className="absolute -bottom-5 -right-5 hidden sm:block rounded-2xl px-4 py-3 text-white"
-                 style={{ background: 'linear-gradient(135deg, #6C63FF 0%, #4ECDC4 100%)', boxShadow: '0 25px 50px -12px rgba(108,99,255,0.45)' }}>
+                 style={{ background: 'linear-gradient(135deg, #F25C00 0%, #FFB000 100%)', boxShadow: '0 25px 50px -12px rgba(242, 92, 0,0.45)' }}>
               <div className="text-xs font-semibold opacity-90">Founder</div>
               <div className="font-display font-extrabold">Anupama Iyalapaka</div>
             </div>
           </div>
           <div className="md:col-span-3">
             <h3 className="heading text-3xl gradient-text-cool">Anupama Iyalapaka</h3>
-            <p className="mt-1 text-brand font-semibold">Founder & Director, Happy Little Leaders</p>
+            <p className="mt-1 text-brand-700 font-semibold">Founder & Director, Happy Little Leaders</p>
 
             <div className="mt-4 flex flex-wrap gap-2">
               {quals.map((q) => (
@@ -303,24 +389,65 @@ function FounderSection() {
 }
 
 function WhyChooseUs() {
+  const hllScore = compareRows.filter((r) => r.hll).length;
+  const typScore = compareRows.filter((r) => r.typical).length;
   return (
     <section className="relative overflow-hidden bg-section-cool">
       <Blob tone="teal" size="w-80 h-80" className="-top-20 -left-20" />
       <Blob tone="indigo" size="w-72 h-72" className="-bottom-20 right-10" style={{ animationDelay: '-5s' }} />
 
-      <div className="section py-16 relative">
+      <div className="section py-10 sm:py-16 relative">
         <SectionTitle eyebrow="Why parents choose us" title="Happy Little Leaders vs typical preschool" subtitle="A side-by-side look at what makes HLL different." center />
 
-        <div className="grid md:grid-cols-3 gap-4 max-w-5xl mx-auto">
+        {/* Scoreboard */}
+        <div className="flex justify-center items-stretch gap-3 sm:gap-4 mb-8" aria-label={`Score: Happy Little Leaders ${hllScore} of ${compareRows.length}, typical preschool ${typScore} of ${compareRows.length}`}>
+          <div className="rounded-3xl px-5 sm:px-7 py-3 text-white text-center shadow-pop" style={{ background: 'linear-gradient(135deg, #FF6A00 0%, #E85A00 100%)' }}>
+            <div className="font-display font-extrabold text-3xl sm:text-4xl tabular-nums leading-none">{hllScore}/{compareRows.length}</div>
+            <div className="text-xs font-bold uppercase tracking-wider mt-1">HLL</div>
+          </div>
+          <div className="grid place-items-center font-display font-extrabold text-ink/70">vs</div>
+          <div className="rounded-3xl px-5 sm:px-7 py-3 text-center bg-white ring-1 ring-ink/10">
+            <div className="font-display font-extrabold text-3xl sm:text-4xl tabular-nums leading-none text-ink/70">{typScore}/{compareRows.length}</div>
+            <div className="text-xs font-bold uppercase tracking-wider mt-1 text-ink/70">Typical</div>
+          </div>
+        </div>
+
+        {/* Phones: one compact table, a row per feature */}
+        <div className="md:hidden max-w-md mx-auto rounded-3xl bg-white border-2 border-ink/10 overflow-hidden" style={{ boxShadow: '0 22px 40px -28px rgba(15, 45, 74, 0.35)' }}>
+          <div className="grid grid-cols-[1fr_4rem_4rem] items-center gap-2 bg-ink px-4 py-3 font-display text-sm font-bold text-white">
+            <span>What you get</span>
+            <span className="text-center text-gold">HLL</span>
+            <span className="text-center text-white/80">Typical</span>
+          </div>
+          {compareRows.map((r, idx) => {
+            const t = PLAY[r.tone];
+            return (
+              <div key={r.feature} className={`grid grid-cols-[1fr_4rem_4rem] items-center gap-2 px-4 py-3 ${idx % 2 ? 'bg-gold-50' : ''}`}>
+                <span className="font-semibold text-ink text-sm flex items-center gap-2">
+                  <span aria-hidden="true" className="w-7 h-7 shrink-0 rounded-lg grid place-items-center text-sm" style={{ background: t.bg }}>{r.icon}</span>
+                  {r.feature}
+                </span>
+                {[r.hll, r.typical].map((yes, k) => (
+                  <span key={k} className="flex justify-center">
+                    <Mark yes={yes} strong={k === 0} />
+                  </span>
+                ))}
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Tablet+ : 3-column comparison */}
+        <div className="hidden md:grid md:grid-cols-[1.4fr_1fr_1fr] gap-3 max-w-5xl mx-auto">
           <div className="hidden md:block" />
           <div className="rounded-2xl p-5 text-white text-center"
-               style={{ background: 'linear-gradient(135deg, #FF6B6B 0%, #FF9F68 100%)', boxShadow: '0 25px 50px -12px rgba(255,107,107,0.45)' }}>
-            <div className="text-2xl">🌟</div>
+               style={{ background: 'linear-gradient(135deg, #FF6A00 0%, #E85A00 100%)', boxShadow: '0 25px 50px -12px rgba(255, 106, 0,0.45)' }}>
+            <div className="text-2xl" aria-hidden="true">🌟</div>
             <div className="font-display font-extrabold text-lg mt-1">Happy Little Leaders</div>
           </div>
           <div className="rounded-2xl p-5 text-center bg-white/70 backdrop-blur ring-1 ring-ink/10">
-            <div className="text-2xl">🏫</div>
-            <div className="font-display font-extrabold text-lg mt-1 text-ink/60">Typical Preschool</div>
+            <div className="text-2xl" aria-hidden="true">🏫</div>
+            <div className="font-display font-extrabold text-lg mt-1 text-ink/70">Typical Preschool</div>
           </div>
 
           {compareRows.map((r) => (
@@ -332,25 +459,41 @@ function WhyChooseUs() {
   );
 }
 
+function Mark({ yes, strong }) {
+  if (!yes) {
+    return (
+      <span role="img" aria-label="No" className="w-9 h-9 rounded-full grid place-items-center font-bold" style={{ background: PLAY.berry.bg, color: PLAY.berry.deep }}>×</span>
+    );
+  }
+  return (
+    <span
+      role="img"
+      aria-label="Yes"
+      className="w-9 h-9 rounded-full grid place-items-center font-bold"
+      style={strong
+        ? { background: PLAY.mint.deep, color: '#fff', boxShadow: '0 10px 24px -8px rgba(17, 112, 74, 0.55)' }
+        : { background: PLAY.mint.bg, color: PLAY.mint.deep }}
+    >
+      ✓
+    </span>
+  );
+}
+
 function ComparisonRow({ row }) {
+  const t = PLAY[row.tone];
   return (
     <>
-      <div className="glass rounded-2xl p-4 flex items-center font-semibold text-ink">{row.feature}</div>
-      <div className="rounded-2xl p-4 grid place-items-center"
-           style={{ background: 'linear-gradient(135deg, rgba(255,107,107,0.1) 0%, rgba(255,217,61,0.1) 100%)' }}>
-        {row.hll ? (
-          <span className="w-10 h-10 rounded-full text-white grid place-items-center font-bold"
-                style={{ background: 'linear-gradient(135deg, #8BC34A 0%, #4ECDC4 100%)', boxShadow: '0 12px 30px -8px rgba(78,205,196,0.55)' }}>✓</span>
-        ) : (
-          <span className="w-10 h-10 rounded-full bg-red-100 text-red-500 grid place-items-center font-bold">×</span>
-        )}
+      <div className="group rounded-2xl p-3.5 flex items-center gap-3 font-semibold text-ink bg-white ring-1 ring-ink/5 transition-colors hover:ring-2" style={{ '--tw-ring-color': t.solid }}>
+        <span aria-hidden="true" className="w-10 h-10 shrink-0 rounded-xl grid place-items-center text-xl transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-110" style={{ background: t.bg }}>
+          {row.icon}
+        </span>
+        {row.feature}
       </div>
-      <div className="rounded-2xl p-4 grid place-items-center bg-white/70 backdrop-blur ring-1 ring-ink/10">
-        {row.typical ? (
-          <span className="w-10 h-10 rounded-full bg-emerald-200 text-emerald-700 grid place-items-center font-bold">✓</span>
-        ) : (
-          <span className="w-10 h-10 rounded-full bg-red-100 text-red-500 grid place-items-center font-bold">×</span>
-        )}
+      <div className="rounded-2xl p-3.5 grid place-items-center" style={{ background: 'linear-gradient(135deg, rgba(255, 106, 0,0.1) 0%, rgba(255, 194, 26,0.12) 100%)' }}>
+        <Mark yes={row.hll} strong />
+      </div>
+      <div className="rounded-2xl p-3.5 grid place-items-center bg-white/70 backdrop-blur ring-1 ring-ink/10">
+        <Mark yes={row.typical} />
       </div>
     </>
   );
@@ -370,11 +513,11 @@ function DaycareSection() {
       <Blob tone="coral" size="w-80 h-80" className="-top-10 -right-20" />
       <Blob tone="leaf" size="w-64 h-64" className="bottom-10 -left-10" style={{ animationDelay: '-3s' }} />
 
-      <div className="section py-16 relative">
+      <div className="section py-10 sm:py-16 relative">
         <div className="grid md:grid-cols-2 gap-8 items-center">
           <div className="grid grid-cols-2 gap-3 relative">
             <div className="absolute -inset-2 rounded-[2.5rem] -z-0"
-                 style={{ background: 'linear-gradient(135deg, #FFD93D 0%, #FF9F68 100%)', opacity: 0.25, filter: 'blur(24px)' }} />
+                 style={{ background: 'linear-gradient(135deg, #FFC21A 0%, #FF8F1F 100%)', opacity: 0.25, filter: 'blur(24px)' }} />
             {DAYCARE_IMAGES.map((src, idx) => (
               <SmartImage
                 key={src}
@@ -394,11 +537,11 @@ function DaycareSection() {
             </p>
 
             <div className="mt-5 grid sm:grid-cols-2 gap-3 text-sm">
-              <div className="rounded-2xl p-4 text-white" style={{ background: 'linear-gradient(135deg, #4ECDC4 0%, #6C63FF 100%)', boxShadow: '0 18px 40px -16px rgba(78,205,196,0.55)' }}>
+              <div className="rounded-2xl p-4 text-white" style={{ background: PLAY.sky.deep, boxShadow: '0 18px 40px -16px rgba(21, 90, 156,0.55)' }}>
                 <div className="text-xs font-semibold uppercase opacity-90">Age</div>
                 <div className="font-bold text-lg">1.5 years and above</div>
               </div>
-              <div className="rounded-2xl p-4 text-white" style={{ background: 'linear-gradient(135deg, #FF6B6B 0%, #FF9F68 100%)', boxShadow: '0 18px 40px -16px rgba(255,107,107,0.55)' }}>
+              <div className="rounded-2xl p-4 text-white" style={{ background: PLAY.tangerine.deep, boxShadow: '0 18px 40px -16px rgba(179, 66, 0,0.55)' }}>
                 <div className="text-xs font-semibold uppercase opacity-90">Timings</div>
                 <div className="font-bold text-lg">8:30 AM – 7:00 PM</div>
               </div>
@@ -408,7 +551,7 @@ function DaycareSection() {
               {features.map((f) => (
                 <li key={f} className="flex items-center gap-2 text-ink/80">
                   <span className="w-5 h-5 rounded-full text-white grid place-items-center text-xs font-bold"
-                        style={{ background: 'linear-gradient(135deg, #8BC34A 0%, #4ECDC4 100%)' }}>✓</span>
+                        style={{ background: 'linear-gradient(135deg, #FFD23F 0%, #FFB000 100%)' }}>✓</span>
                   {f}
                 </li>
               ))}
@@ -430,40 +573,43 @@ function ActivitiesSection() {
       <Blob tone="indigo" size="w-80 h-80" className="-top-20 right-10" />
       <Blob tone="teal" size="w-72 h-72" className="-bottom-20 left-10" style={{ animationDelay: '-6s' }} />
 
-      <div className="section py-16 relative">
-        <SectionTitle eyebrow="A day at HLL" title="Activities that spark wonder" center />
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {activities.map((a) => (
-            <div key={a.key} className="group relative rounded-3xl overflow-hidden bg-white hover-lift"
-                 style={{ boxShadow: '0 20px 50px -25px rgba(31,42,68,0.35)' }}>
-              <div className="relative">
-                <SmartImage
-                  src={ACTIVITY_IMAGES[a.key]}
-                  alt={a.title}
-                  wrapClassName="aspect-[4/3]"
-                  className="group-hover:scale-110 transition duration-500"
-                />
-                <div className={`absolute inset-0 bg-gradient-to-tr opacity-30 ${ACTIVITY_TONE[a.tone]}`} />
-                <div className={`absolute top-3 left-3 w-9 h-9 rounded-full grid place-items-center bg-white/95 text-lg shadow`}>
-                  <Sparkle size={14} className={
-                    a.tone === 'brand' ? 'text-brand'
-                    : a.tone === 'coral' ? 'text-coral'
-                    : a.tone === 'gold' ? 'text-amber-500'
-                    : a.tone === 'leaf' ? 'text-leaf'
-                    : a.tone === 'teal' ? 'text-teal-500'
-                    : 'text-indigo2'
-                  } />
-                </div>
-              </div>
-              <div className="p-4">
-                <div className="font-display font-extrabold text-lg">{a.title}</div>
-                <p className="text-sm text-ink/70 mt-1">{a.body}</p>
-              </div>
-            </div>
-          ))}
+      <div className="section py-10 sm:py-16 relative">
+        <SectionTitle eyebrow="A day at HLL" title="Activities that spark wonder" subtitle="Play on the outside, learning on the inside. Hover or tap a card to see the secret." center />
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          {activities.map((a) => <ActivityCard key={a.key} a={a} />)}
         </div>
       </div>
     </section>
+  );
+}
+
+function ActivityCard({ a }) {
+  const [open, setOpen] = useState(false);
+  const t = PLAY[a.tone];
+  return (
+    <button
+      type="button"
+      onClick={() => setOpen((o) => !o)}
+      aria-expanded={open}
+      data-no-fx
+      className={`group relative text-left rounded-4xl overflow-hidden hover-lift w-full min-w-0 ${open ? 'is-open' : ''}`}
+      style={{ background: t.bg, boxShadow: '0 20px 50px -25px rgba(15, 45, 74,0.35)' }}
+    >
+      <div className="relative overflow-hidden">
+        <SmartImage src={ACTIVITY_IMAGES[a.key]} alt="" wrapClassName="aspect-[4/3]" className="group-hover:scale-110 transition duration-500" />
+        <span aria-hidden="true" className="absolute top-3 left-3 w-10 h-10 rounded-2xl grid place-items-center text-xl bg-white shadow-soft transition-transform duration-300 group-hover:-rotate-12">{a.icon}</span>
+        <span
+          className="absolute inset-x-0 bottom-0 p-3 sm:p-4 text-white text-xs sm:text-sm font-bold translate-y-full group-hover:translate-y-0 group-[.is-open]:translate-y-0 group-focus-visible:translate-y-0 transition-transform duration-300"
+          style={{ background: t.deep }}
+        >
+          💡 {a.why}
+        </span>
+      </div>
+      <div className="p-3 sm:p-4">
+        <h3 className="font-display font-extrabold text-base leading-tight sm:text-lg" style={{ color: t.deep }}>{a.title}</h3>
+        <p className="text-xs sm:text-sm text-ink/75 mt-1">{a.body}</p>
+      </div>
+    </button>
   );
 }
 
@@ -475,41 +621,48 @@ function VirtualTour() {
       <Blob tone="indigo" size="w-80 h-80" className="-top-20 -left-20" />
       <Blob tone="teal" size="w-80 h-80" className="-bottom-20 -right-20" style={{ animationDelay: '-6s' }} />
 
-      <div className="section relative">
-        <div className="text-center mb-8">
+      <div className="section relative grid items-center gap-8 lg:grid-cols-2 lg:gap-12">
+        <div className="text-center lg:text-left">
           <span className="chip-indigo inline-flex items-center gap-2"><Sparkle size={12} /> Take a peek</span>
-          <h2 className="font-display font-extrabold text-3xl sm:text-4xl mt-3 text-ink">
+          <h2 className="font-display font-extrabold text-3xl sm:text-5xl mt-3 text-ink">
             Virtual <span className="gradient-text-cool">campus tour</span>
           </h2>
-          <p className="mt-3 text-ink/70 max-w-2xl mx-auto">A quick walkthrough of our campuses, classrooms and play areas.</p>
+          <p className="mt-3 text-ink/70 max-w-md mx-auto lg:mx-0">A quick walkthrough of our campuses, classrooms and play areas.</p>
+          <div className="mt-6 flex flex-wrap justify-center gap-3 lg:justify-start">
+            <Link to="/contact#book-visit" className="btn-primary">Book a visit in person</Link>
+            <a href={`https://www.youtube.com/shorts/${TOUR_VIDEO_ID}`} target="_blank" rel="noopener noreferrer" className="btn-ghost">Open on YouTube</a>
+          </div>
         </div>
 
-        <div className="relative max-w-4xl mx-auto rounded-[2rem] overflow-hidden ring-4 ring-white"
-             style={{ boxShadow: '0 40px 80px -30px rgba(31,42,68,0.35)' }}>
+        {/* The tour is a vertical 9:16 video, so the frame is portrait and never taller than the screen */}
+        <div
+          className="relative mx-auto aspect-[9/16] w-full overflow-hidden rounded-[2rem] bg-ink ring-4 ring-white"
+          style={{ maxWidth: 'min(24rem, calc((100svh - 7rem) * 9 / 16))', boxShadow: '0 10px 0 #FFC21A, 0 40px 80px -30px rgba(15, 45, 74, 0.5)' }}
+          data-no-fx
+        >
           {!open ? (
-            <button type="button" onClick={() => setOpen(true)} className="block w-full group relative" aria-label="Play campus tour video">
-              <SmartImage src={TOUR_THUMB} alt="Campus tour" wrapClassName="aspect-video" className="group-hover:scale-105 transition duration-500" />
-              <div className="absolute inset-0 bg-black/40 grid place-items-center">
-                <div className="w-20 h-20 rounded-full grid place-items-center animate-pulseSoft group-hover:scale-110 transition text-white"
-                     style={{ background: 'linear-gradient(135deg, #FF6B6B 0%, #FF9F68 100%)', boxShadow: '0 25px 50px -12px rgba(255,107,107,0.55)' }}>
-                  <span className="text-3xl ml-1">▶</span>
+            <button type="button" onClick={() => setOpen(true)} className="group absolute inset-0 block h-full w-full" aria-label="Play campus tour video">
+              <img src={TOUR_THUMB} alt="Children playing in the indoor play area" className="absolute inset-0 !h-full w-full object-cover transition duration-500 group-hover:scale-105" />
+              <div className="absolute inset-0 bg-ink/25 grid place-items-center">
+                <div className="w-20 h-20 rounded-full grid place-items-center animate-pulseSoft group-hover:scale-110 transition text-ink bg-gold"
+                     style={{ boxShadow: '0 6px 0 #E5A800, 0 25px 50px -12px rgba(15, 45, 74, 0.6)' }}>
+                  <span className="text-3xl ml-1" aria-hidden="true">▶</span>
                 </div>
               </div>
-              <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 to-transparent p-5 text-white text-left">
-                <div className="text-sm uppercase tracking-wide opacity-80">Watch now</div>
-                <div className="text-2xl font-display font-extrabold">Inside Happy Little Leaders</div>
+              <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-ink/85 to-transparent p-5 pt-12 text-white text-left">
+                <div className="text-sm font-semibold opacity-85">Watch now</div>
+                <div className="text-2xl font-display font-extrabold leading-tight">Inside Happy Little Leaders</div>
               </div>
             </button>
           ) : (
-            <div className="aspect-video bg-black">
-              <iframe
-                title="Happy Little Leaders campus tour"
-                src={`https://www.youtube.com/embed/${TOUR_VIDEO_ID}?autoplay=1&rel=0`}
-                className="w-full h-full"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-              />
-            </div>
+            <iframe
+              title="Happy Little Leaders campus tour"
+              src={`https://www.youtube.com/embed/${TOUR_VIDEO_ID}?autoplay=1&rel=0&playsinline=1&modestbranding=1&vq=hd1080`}
+              className="absolute inset-0 !h-full w-full border-0"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+              allowFullScreen
+              data-no-reveal
+            />
           )}
         </div>
       </div>
@@ -523,24 +676,27 @@ function SafetySection() {
       <Blob tone="brand" size="w-72 h-72" className="-top-20 -left-20" />
       <Blob tone="teal" size="w-72 h-72" className="-bottom-20 -right-20" style={{ animationDelay: '-7s' }} />
 
-      <div className="section py-16 relative">
-        <SectionTitle eyebrow="Safety & Hygiene" title="A campus you can trust" center />
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {safetyItems.map((i) => (
-            <div key={i.key} className="rounded-3xl overflow-hidden bg-white hover-lift group"
-                 style={{ boxShadow: '0 20px 50px -25px rgba(31,42,68,0.35)' }}>
-              <div className="relative">
-                <SmartImage src={SAFETY_IMAGES[i.key]} alt={i.title} wrapClassName="aspect-[16/9]" className="group-hover:scale-110 transition duration-500" />
-                <div className={`absolute top-3 left-3 w-10 h-10 rounded-2xl grid place-items-center ring-2 ${SAFE_RING[i.tone]}`}>
-                  <Sparkle size={14} />
+      <div className="section py-10 sm:py-16 relative">
+        <SectionTitle eyebrow="Safety & Hygiene" title="A campus you can trust" subtitle="The things parents worry about most, and what we do about each one." center />
+        <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+          {safetyItems.map((i) => {
+            const t = PLAY[i.tone];
+            return (
+              <div key={i.key} className="group relative overflow-hidden rounded-3xl p-4 sm:p-6 hover-lift" style={{ background: t.bg }}>
+                <span aria-hidden="true" className="absolute -right-6 -bottom-6 w-28 h-28 rounded-full opacity-20 transition-transform duration-500 group-hover:scale-150" style={{ background: t.solid }} />
+                <div className="relative flex items-start justify-between gap-2">
+                  <span aria-hidden="true" className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl grid place-items-center text-2xl sm:text-3xl bg-white shadow-soft transition-transform duration-300 group-hover:-rotate-6">
+                    {i.icon}
+                  </span>
+                  <span className="hidden sm:inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider bg-white" style={{ color: t.deep }}>
+                    ✓ In place
+                  </span>
                 </div>
+                <h3 className="relative mt-4 font-display font-extrabold text-base leading-tight sm:text-xl" style={{ color: t.deep }}>{i.title}</h3>
+                <p className="relative text-xs sm:text-sm text-ink/75 mt-1.5">{i.body}</p>
               </div>
-              <div className="p-5">
-                <div className="font-display font-extrabold text-lg">{i.title}</div>
-                <p className="text-sm text-ink/70 mt-1">{i.body}</p>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </section>
@@ -549,49 +705,87 @@ function SafetySection() {
 
 function ReviewsSection() {
   const [i, setI] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const reduce = useReducedMotion();
   useEffect(() => {
-    const id = setInterval(() => setI((v) => (v + 1) % reviews.length), 5500);
-    return () => clearInterval(id);
-  }, []);
+    if (paused || reduce) return undefined;
+    const id = setTimeout(() => setI((v) => (v + 1) % reviews.length), 5500);
+    return () => clearTimeout(id);
+  }, [i, paused, reduce]);
 
   const r = reviews[i];
+  const t = PLAY[r.tone];
 
   return (
     <section className="relative overflow-hidden bg-section-warm">
       <Blob tone="gold" size="w-72 h-72" className="-top-10 left-10" />
       <Blob tone="coral" size="w-72 h-72" className="-bottom-10 -right-10" style={{ animationDelay: '-4s' }} />
 
-      <div className="section py-16 relative">
+      <div className="section py-10 sm:py-16 relative">
         <SectionTitle eyebrow="From our parents" title="Stories that make us smile" center />
 
         <div className="text-center mb-6">
           <div className="inline-flex items-center gap-3 rounded-full bg-white px-5 py-2 ring-1 ring-gold/30"
-               style={{ boxShadow: '0 12px 30px -10px rgba(255,217,61,0.5)' }}>
+               style={{ boxShadow: '0 12px 30px -10px rgba(255, 194, 26,0.5)' }}>
             <Stars n={5} />
-            <span className="font-display font-extrabold text-xl text-amber-600">4.9/5</span>
-            <span className="text-sm text-ink/60">Parent Rating</span>
+            <span className="font-display font-extrabold text-xl text-brand-700">4.9/5</span>
+            <span className="text-sm text-ink/70">Parent Rating</span>
           </div>
         </div>
 
-        <div className="relative max-w-3xl mx-auto">
-          <div className="absolute -inset-3 rounded-[2.5rem] -z-0"
-               style={{ background: 'linear-gradient(135deg, #FF6B6B 0%, #FFD93D 50%, #4ECDC4 100%)', opacity: 0.2, filter: 'blur(20px)' }} />
-          <div className="relative premium-card text-center">
-            <Sparkle size={22} className="text-gold absolute top-4 right-4 animate-sparkle" />
-            <Stars n={r.rating} className="justify-center" />
-            <p className="text-lg text-ink/80 italic mt-3 min-h-[5rem]">"{r.text}"</p>
-            <div className="font-bold mt-4">— {r.name}</div>
-            <div className="flex justify-center gap-2 mt-4">
-              {reviews.map((_, idx) => (
+        <div
+          className="relative max-w-3xl mx-auto"
+          onMouseEnter={() => setPaused(true)}
+          onMouseLeave={() => setPaused(false)}
+          onFocus={() => setPaused(true)}
+          onBlur={() => setPaused(false)}
+        >
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.figure
+              key={i}
+              className="relative overflow-hidden rounded-4xl p-7 sm:p-10 text-center shadow-premium"
+              style={{ background: t.bg }}
+              initial={{ opacity: 0, y: 16, rotate: -1 }}
+              animate={{ opacity: 1, y: 0, rotate: 0 }}
+              exit={{ opacity: 0, y: -12, rotate: 1 }}
+              transition={{ type: 'spring', stiffness: 220, damping: 24 }}
+              aria-live="polite"
+            >
+              <span aria-hidden="true" className="absolute -top-3 left-4 font-display text-[9rem] leading-none opacity-25" style={{ color: t.solid }}>“</span>
+              <Stars n={r.rating} className="justify-center relative" />
+              <blockquote className="relative text-lg sm:text-xl text-ink mt-3 min-h-[5rem] font-semibold leading-relaxed">{r.text}</blockquote>
+              <figcaption className="relative mt-5 inline-flex items-center gap-3">
+                <span aria-hidden="true" className="w-11 h-11 rounded-full grid place-items-center text-white font-display font-extrabold" style={{ background: t.deep }}>
+                  {r.name[0]}
+                </span>
+                <span className="text-left">
+                  <span className="block font-bold text-ink">{r.name}</span>
+                  <span className="block text-xs font-semibold" style={{ color: t.deep }}>HLL parent</span>
+                </span>
+              </figcaption>
+            </motion.figure>
+          </AnimatePresence>
+
+          <div className="flex justify-center gap-2 mt-6" role="group" aria-label="Choose a review">
+            {reviews.map((rv, idx) => {
+              const on = idx === i;
+              const tt = PLAY[rv.tone];
+              return (
                 <button
-                  key={idx}
+                  key={rv.name}
+                  type="button"
                   onClick={() => setI(idx)}
-                  aria-label={`Review ${idx + 1}`}
-                  className={`h-2.5 rounded-full transition-all ${idx === i ? 'w-6' : 'w-2.5 bg-ink/20'}`}
-                  style={idx === i ? { background: 'linear-gradient(90deg, #FF6B6B, #FF9F68)' } : undefined}
-                />
-              ))}
-            </div>
+                  aria-label={`Review from ${rv.name}`}
+                  aria-pressed={on}
+                  className="w-10 h-10 rounded-full grid place-items-center font-display font-extrabold text-sm ring-2 ring-white transition-all"
+                  style={on
+                    ? { background: tt.deep, color: '#fff', transform: 'translateY(-4px) scale(1.1)', boxShadow: '0 10px 20px -8px rgba(15,45,74,0.5)' }
+                    : { background: tt.bg, color: tt.deep }}
+                >
+                  {rv.name[0]}
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>
@@ -612,21 +806,27 @@ function Stars({ n, className = '' }) {
 function QuickContact() {
   return (
     <section className="section py-12">
-      <div className="relative rounded-3xl p-8 md:p-10 text-white overflow-hidden"
-           style={{ background: 'linear-gradient(135deg, #4ECDC4 0%, #6C63FF 100%)', boxShadow: '0 25px 60px -20px rgba(108,99,255,0.55)' }}>
-        <div className="absolute -top-16 -right-16 w-56 h-56 rounded-full bg-white/15 blur-2xl" />
-        <div className="absolute -bottom-16 -left-10 w-64 h-64 rounded-full bg-white/10 blur-2xl" />
+      <div className="relative rounded-4xl p-6 sm:p-8 md:p-10 text-white overflow-hidden"
+           style={{ background: '#0F2D4A', boxShadow: '0 25px 60px -20px rgba(15, 45, 74,0.55)' }}>
+        <div aria-hidden="true" className="absolute -top-20 -right-10 w-72 h-72 rounded-full blur-3xl opacity-50" style={{ background: '#FF6A00' }} />
+        <div aria-hidden="true" className="absolute -bottom-24 -left-10 w-72 h-72 rounded-full blur-3xl opacity-30" style={{ background: PLAY.grape.solid }} />
         <div className="relative grid md:grid-cols-3 gap-6 items-center">
           <div className="md:col-span-2">
-            <h3 className="heading text-2xl text-white">Got questions? We'd love to chat.</h3>
-            <p className="text-white/85 mt-2">Call us, WhatsApp, or schedule a campus visit at either branch.</p>
+            <span className="inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wider bg-white/10 ring-1 ring-white/20 text-gold">
+              <span aria-hidden="true">💬</span> We reply fast
+            </span>
+            <h2 className="heading text-2xl sm:text-3xl text-white mt-3">Got questions? We'd love to chat.</h2>
+            <p className="text-white/85 mt-2 max-w-lg">Call us, WhatsApp, or schedule a campus visit at either branch. No question is too small.</p>
           </div>
           <div className="flex flex-col gap-2">
             {PHONES.map((p) => (
               <a key={p} href={`tel:+91${p}`} className="rounded-full px-5 py-3 bg-white/15 hover:bg-white/25 ring-1 ring-white/30 backdrop-blur font-semibold transition flex items-center gap-2">
-                <span>📞</span> {p}
+                <PhoneIcon className="h-5 w-5" /> {p}
               </a>
             ))}
+            <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="rounded-full px-5 py-3 font-semibold transition flex items-center gap-2 text-ink font-bold hover:scale-105" style={{ background: '#25D366' }}>
+              <WhatsAppIcon className="h-5 w-5" /> Chat on WhatsApp
+            </a>
             <Link to="/contact#book-visit" className="rounded-full px-5 py-3 bg-white text-ink font-bold text-center hover:scale-105 transition">
               Book a Visit
             </Link>
@@ -640,24 +840,35 @@ function QuickContact() {
 function BranchPreview() {
   return (
     <section className="relative overflow-hidden bg-section-cool">
-      <div className="section py-16 relative">
+      <div className="section py-10 sm:py-16 relative">
         <SectionTitle eyebrow="Two campuses" title="Visit us in Hyderabad" center />
         <div className="grid md:grid-cols-2 gap-6">
-          {BRANCHES.map((b, idx) => (
-            <div key={b.name} className="relative overflow-hidden rounded-3xl bg-white hover-lift"
-                 style={{ boxShadow: '0 20px 50px -25px rgba(31,42,68,0.35)' }}>
-              <div className="h-1.5" style={{ background: idx === 0 ? 'linear-gradient(90deg, #FF6B6B, #FF9F68)' : 'linear-gradient(90deg, #4ECDC4, #6C63FF)' }} />
-              <iframe title={b.name} src={b.mapsEmbed} className="w-full h-56 border-0" loading="lazy" referrerPolicy="no-referrer-when-downgrade" />
-              <div className="p-6">
-                <h3 className="heading text-xl">{b.name}</h3>
-                <p className="text-ink/70 mt-2">{b.address}</p>
-                <div className="flex gap-2 mt-4">
-                  <a href={b.directions} target="_blank" rel="noreferrer" className="btn-primary !py-2 !px-4 text-sm">Get Directions</a>
-                  <Link to="/contact" className="btn-secondary !py-2 !px-4 text-sm">Contact</Link>
+          {BRANCHES.map((b, idx) => {
+            const t = PLAY[idx % 2 ? 'berry' : 'sky'];
+            return (
+              <div key={b.name} className="group relative overflow-hidden rounded-4xl hover-lift min-w-0"
+                   style={{ background: t.bg, boxShadow: '0 20px 50px -25px rgba(15, 45, 74,0.35)' }}>
+                <div className="flex items-center gap-3 px-5 sm:px-6 py-4">
+                  <span className="w-11 h-11 shrink-0 rounded-2xl grid place-items-center text-white font-display font-extrabold text-lg" style={{ background: t.deep }}>{idx + 1}</span>
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold uppercase tracking-wider" style={{ color: t.deep }}>Campus {idx + 1}</div>
+                    <h3 className="heading text-xl sm:text-2xl leading-tight">{b.short}</h3>
+                  </div>
+                  <span aria-hidden="true" className="ml-auto text-3xl transition-transform duration-300 group-hover:-translate-y-1 group-hover:rotate-6">📍</span>
+                </div>
+                <div className="mx-3 rounded-3xl overflow-hidden ring-4 ring-white bg-white">
+                  <iframe title={`Map: ${b.name}`} src={b.mapsEmbed} className="block w-full h-48 sm:h-56 border-0" loading="lazy" referrerPolicy="no-referrer-when-downgrade" />
+                </div>
+                <div className="p-5 sm:p-6">
+                  <p className="text-ink/80 font-semibold">{b.address}</p>
+                  <div className="flex gap-2 mt-4 flex-wrap">
+                    <a href={b.directions} target="_blank" rel="noreferrer" className="btn !py-2 !px-4 text-sm text-white" style={{ background: t.deep }}>Get Directions</a>
+                    <Link to="/contact" className="btn-secondary !py-2 !px-4 text-sm">Contact</Link>
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </section>

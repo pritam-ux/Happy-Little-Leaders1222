@@ -22,7 +22,7 @@ npm run seed               # creates demo admin / teacher / parent (optional, re
 npm run dev                # http://localhost:5000
 ```
 
-Demo accounts (after seeding):
+Sample accounts (development only; they are never created on the live server, and any that exist there with these passwords are removed at start-up):
 
 | Role    | Email              | Password   |
 |---------|--------------------|------------|
@@ -148,3 +148,32 @@ gh repo create happy-little-leaders --public --source=. --push
 ```
 
 That's it — the repo will exist on GitHub and your local main is pushed.
+
+
+## Security and going live
+
+What protects the live site:
+
+- **Logins**: passwords hashed with bcrypt (cost 12); sessions are httpOnly, Secure, SameSite cookies, so page scripts never hold a token. Five wrong passwords lock an account for 15 minutes. Changing a password or role signs out that user's other devices.
+- **Roles**: public sign-up only creates parent accounts. Teachers and admins are created by an admin (`POST /api/users`). Parents see only their own child; teachers only their own classroom.
+- **Encryption**: HTTPS everywhere (HSTS). Phone numbers, emails on enquiries, children's names, messages and visit notes are encrypted in the database with AES-256-GCM (`DATA_ENCRYPTION_KEY`).
+- **Input**: every route validates its input (zod); query-operator injection is blocked; public forms are rate limited and carry a bot trap.
+- **Headers**: a Content-Security-Policy and related headers are set for the site (`vercel.json` / `netlify.toml`) and the API (helmet).
+- **Demo mode** (`VITE_DEMO_MODE=true`) is for local development. It is off in production builds, and CI fails if a sample password appears in the bundle.
+
+### Going live checklist
+
+1. **Database**: create a MongoDB Atlas cluster, a database user limited to this database, and switch on Atlas backups. Copy the connection string.
+2. **Secrets**: `cd backend && npm run keygen`. Keep a private copy of `DATA_ENCRYPTION_KEY`; without it the encrypted details cannot be read.
+3. **API host (Render)**: set `MONGO_URI`, `JWT_SECRET`, `DATA_ENCRYPTION_KEY`, `CLIENT_ORIGIN` (the site address), `ADMIN_EMAIL`, `ADMIN_PASSWORD` (12+ characters) and `TRUST_PROXY=2`. `render.yaml` lists them. The API refuses to start if any required one is missing or weak.
+4. **First start**: the admin account is created from `ADMIN_EMAIL` / `ADMIN_PASSWORD`. Log in, then delete `ADMIN_PASSWORD` from the host.
+5. **Existing data**: run `npm run encrypt-existing` once (with the production variables) to encrypt records saved before encryption was added.
+6. **Site host (Vercel or Netlify)**: no variables needed. `/api` is forwarded to the API by `vercel.json` / `netlify.toml`; if the API address changes, update it in those files.
+7. **GitHub**: protect `main` and require the `CI` checks (API tests, site build + browser smoke test, dependency and secret scan) before merging.
+
+### Tests
+
+```bash
+cd backend && npm test            # API security and access tests (in-memory MongoDB)
+cd frontend && npm run build && npm run test:e2e   # browser smoke test of the built site
+```

@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { cloneElement, useCallback, useId, useState } from 'react';
 import { api } from '../api.js';
+import SubmitSuccess from './SubmitSuccess.jsx';
 
 const PROGRAMS = ['Playgroup', 'Nursery', 'LKG', 'UKG', 'Daycare'];
 const CAMPUSES = ['Chintalkunta', 'Vanasthalipuram', 'No preference'];
@@ -34,6 +35,11 @@ export default function EnquiryForm({ source = 'contact', mode = 'enquiry' }) {
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const [status, setStatus] = useState(null);
+  // Success is celebrated in a centre-screen overlay; errors stay inline
+  // Text is kept after closing so it doesn't vanish during the exit animation
+  const [success, setSuccess] = useState(null);
+  const [successOpen, setSuccessOpen] = useState(false);
+  const closeSuccess = useCallback(() => setSuccessOpen(false), []);
 
   function update(k, v) {
     setForm((f) => ({ ...f, [k]: v }));
@@ -64,12 +70,12 @@ export default function EnquiryForm({ source = 'contact', mode = 'enquiry' }) {
           source,
         },
       });
-      setStatus({
-        ok: true,
-        msg: intent === 'visit'
-          ? 'Visit requested! Our team will confirm shortly.'
-          : "Thanks! We'll reach out within 24 hours.",
-      });
+      setSuccess(
+        intent === 'visit'
+          ? { title: 'Visit requested!', msg: 'Our team will call you shortly to confirm a time.' }
+          : { title: 'Enquiry submitted!', msg: "Thank you! We'll reach out within 24 hours." }
+      );
+      setSuccessOpen(true);
       setForm(blank);
     } catch (err) {
       setStatus({ ok: false, msg: err.message || 'Something went wrong. Please try again.' });
@@ -177,16 +183,24 @@ export default function EnquiryForm({ source = 'contact', mode = 'enquiry' }) {
           {status.msg}
         </p>
       )}
+
+      <SubmitSuccess
+        open={successOpen}
+        title={success?.title}
+        message={success?.msg}
+        onClose={closeSuccess}
+      />
     </form>
   );
 }
 
 function Field({ label, error, children }) {
+  const id = useId();
   return (
     <div>
-      <label className="label">{label}</label>
-      {children}
-      {error && <p className="text-xs text-red-600 mt-1">{error}</p>}
+      <label className="label" htmlFor={id}>{label}</label>
+      {cloneElement(children, { id, 'aria-invalid': error ? true : undefined, 'aria-describedby': error ? `${id}-error` : undefined })}
+      {error && <p id={`${id}-error`} role="alert" className="text-xs text-red-700 mt-1">{error}</p>}
     </div>
   );
 }

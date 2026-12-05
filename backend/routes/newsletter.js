@@ -1,19 +1,12 @@
 const router = require('express').Router();
 const Newsletter = require('../models/Newsletter');
+const { schemas, validate, wrap } = require('../lib/validate');
+const limits = require('../lib/limits');
 
-router.post('/', async (req, res) => {
-  const { email } = req.body;
-  if (!email) return res.status(400).json({ message: 'email required' });
-  try {
-    await Newsletter.updateOne(
-      { email: email.toLowerCase() },
-      { $setOnInsert: { email: email.toLowerCase() } },
-      { upsert: true }
-    );
-    res.status(201).json({ ok: true });
-  } catch (err) {
-    res.status(500).json({ message: err.message });
-  }
-});
+router.post('/', limits.forms, validate(schemas.newsletter), wrap(async (req, res) => {
+  const { email } = req.valid.body;
+  await Newsletter.updateOne({ email }, { $setOnInsert: { email } }, { upsert: true });
+  res.status(201).json({ ok: true });
+}));
 
 module.exports = router;

@@ -1,0 +1,32 @@
+# Render blueprint for the API. Secrets are marked sync: false, which means
+# Render asks for them in the dashboard and they are never stored in this file.
+services:
+  - type: web
+    name: happy-little-leaders-api
+    runtime: node
+    rootDir: backend
+    buildCommand: npm ci --omit=dev
+    startCommand: node server.js
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: 20
+      - key: MONGO_URI            # MongoDB Atlas connection string
+        sync: false
+      - key: JWT_SECRET           # from: npm run keygen
+        sync: false
+      - key: DATA_ENCRYPTION_KEY  # from: npm run keygen (keep a safe copy!)
+        sync: false
+      - key: CLIENT_ORIGIN        # e.g. https://your-site.vercel.app
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD       # 12+ characters; remove after the first start
+        sync: false
+      - key: TRUST_PROXY          # 2 = Render + the Vercel/Netlify /api rewrite
+        value: 2
+      - key: JWT_EXPIRES_IN
+        value: 12h

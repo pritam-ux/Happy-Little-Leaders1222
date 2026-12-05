@@ -5,9 +5,9 @@ const attendanceSchema = new mongoose.Schema(
     studentId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     date: { type: String, required: true },
     status: { type: String, enum: ['present', 'absent', 'late'], default: 'present' },
-    classroom: String,
+    classroom: { type: String, maxlength: 40 },
     markedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
-    note: String,
+    note: { type: String, maxlength: 300 },
   },
   { timestamps: true }
 );

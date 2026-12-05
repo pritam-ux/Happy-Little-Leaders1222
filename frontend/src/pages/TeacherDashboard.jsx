@@ -1,56 +1,94 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../api.js';
-import { Blob, Sparkle, GradientStripe } from '../components/Decor.jsx';
+import { AccountHero, Panel, Tabs, formatDay, initials } from '../components/AccountUI.jsx';
 
 const TABS = [
-  { id: 'attendance', label: '📅 Mark Attendance', gradient: 'linear-gradient(135deg, #FF6B6B 0%, #FF9F68 100%)' },
-  { id: 'announcement', label: '📣 Post Announcement', gradient: 'linear-gradient(135deg, #4ECDC4 0%, #6C63FF 100%)' },
-  { id: 'updates', label: '✏️ Class Updates', gradient: 'linear-gradient(135deg, #FFD93D 0%, #FF9F68 100%)' },
+  { id: 'attendance', label: '📅 Mark attendance', gradient: 'linear-gradient(135deg, #FF6A00 0%, #FF8F1F 100%)' },
+  { id: 'announcement', label: '📣 Post announcement', gradient: 'linear-gradient(135deg, #FFB000 0%, #F25C00 100%)' },
+  { id: 'updates', label: '✏️ Class updates', gradient: 'linear-gradient(135deg, #FFC21A 0%, #FF8F1F 100%)' },
 ];
 
 export default function TeacherDashboard() {
   const { user } = useAuth();
   const [tab, setTab] = useState('attendance');
   const active = TABS.find((t) => t.id === tab);
+  const [students, setStudents] = useState([]);
+  const [announcements, setAnnouncements] = useState([]);
+
+  useEffect(() => {
+    api('/users', { auth: true }).then((all) => setStudents(all.filter((u) => u.role === 'parent'))).catch(() => {});
+    api('/announcements', { auth: true }).then(setAnnouncements).catch(() => {});
+  }, []);
+
+  // Class updates live in this browser; recount when coming back from that tab
+  const updates = useMemo(() => loadUpdates(), [tab]);
+  const today = new Date().toISOString().slice(0, 10);
+  const updatesToday = updates.filter((u) => (u.createdAt || u.date || '').slice(0, 10) === today).length;
+  const latestNews = [...announcements].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))[0];
 
   return (
-    <>
-      <GradientStripe />
-      <section className="relative overflow-hidden bg-section-cool">
-        <Blob tone="teal" size="w-80 h-80" className="-top-20 -left-20" />
-        <Blob tone="leaf" size="w-72 h-72" className="-bottom-10 -right-20" style={{ animationDelay: '-5s' }} />
+    <section className="relative overflow-hidden bg-section-cool">
+      <div className="section py-6 sm:py-10 relative space-y-6">
+        <AccountHero
+          user={user}
+          role="Teacher account"
+          facts={[
+            { label: 'Classroom', value: user?.classroom },
+            { label: 'Signed in as', value: user?.email },
+          ]}
+          stats={[
+            { label: 'Children on your register', value: students.length, icon: '🧒', hint: user?.classroom || 'your class' },
+            { label: 'Class updates posted', value: updates.length, icon: '✏️', hint: updatesToday ? `${updatesToday} today` : 'none yet today' },
+            { label: 'School announcements', value: announcements.length, icon: '📣', hint: latestNews ? `latest ${formatDay(latestNews.createdAt, { day: 'numeric', month: 'short' })}` : 'none yet' },
+            { label: 'Register for', value: formatDay(new Date(), { day: 'numeric', month: 'short' }), icon: '📅', hint: formatDay(new Date(), { weekday: 'long' }) },
+          ]}
+        />
 
-        <div className="section py-10 relative">
-          <span className="chip-teal inline-flex items-center gap-2"><Sparkle size={12} /> Teacher</span>
-          <h1 className="heading text-3xl mt-3">
-            Welcome, <span className="gradient-text-cool">{user?.name?.split(' ')[0]}</span> 👩‍🏫
-          </h1>
-          <p className="text-ink/70 mt-1">{user?.classroom ? `Classroom: ${user.classroom}` : 'Manage your class'}</p>
+        {students.length > 0 && (
+          <Panel title={`Your class${user?.classroom ? `, ${user.classroom}` : ''}`} icon="🧒">
+            <ul className="flex flex-wrap gap-3">
+              {students.map((s, i) => (
+                <motion.li
+                  key={s.id}
+                  className="flex items-center gap-2.5 rounded-full border-2 border-gold/60 bg-gold-50 py-1.5 pl-1.5 pr-4"
+                  initial={{ opacity: 0, scale: 0.5 }}
+                  whileInView={{ opacity: 1, scale: 1 }}
+                  viewport={{ once: true }}
+                  transition={{ type: 'spring', stiffness: 320, damping: 16, delay: i * 0.06 }}
+                  whileHover={{ y: -4, rotate: i % 2 ? 2 : -2 }}
+                >
+                  <span className="grid h-9 w-9 place-items-center rounded-full bg-brand font-display font-extrabold text-ink" aria-hidden="true">
+                    {initials(s.childName || s.name)}
+                  </span>
+                  <span>
+                    <span className="block font-display font-bold leading-tight">{s.childName || s.name}</span>
+                    <span className="block text-[11px] text-ink/70">Parent: {s.name}</span>
+                  </span>
+                </motion.li>
+              ))}
+            </ul>
+          </Panel>
+        )}
 
-          <div className="mt-6 flex gap-2 flex-wrap">
-            {TABS.map((t) => (
-              <button
-                key={t.id}
-                onClick={() => setTab(t.id)}
-                className={`px-4 py-2 rounded-full text-sm font-bold transition ${
-                  tab === t.id ? 'text-white' : 'bg-white border border-ink/10 text-ink/80 hover:border-teal/40'
-                }`}
-                style={tab === t.id ? { background: t.gradient, boxShadow: '0 18px 40px -16px rgba(31,42,68,0.35)' } : undefined}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
+        <Tabs tabs={TABS} value={tab} onChange={setTab} />
 
-          <div className="mt-6">
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={tab}
+            initial={{ opacity: 0, x: 30 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -30 }}
+            transition={{ type: 'spring', stiffness: 300, damping: 28 }}
+          >
             {tab === 'attendance' && <AttendanceTab gradient={active.gradient} />}
             {tab === 'announcement' && <AnnouncementTab gradient={active.gradient} />}
             {tab === 'updates' && <UpdatesTab />}
-          </div>
-        </div>
-      </section>
-    </>
+          </motion.div>
+        </AnimatePresence>
+      </div>
+    </section>
   );
 }
 
@@ -92,11 +130,11 @@ function AttendanceTab({ gradient }) {
     <div className="premium-card">
       <div className="flex items-center gap-3 mb-4 flex-wrap">
         <label className="label !mb-0">Date</label>
-        <input type="date" className="input max-w-[200px]" value={date} onChange={(e) => setDate(e.target.value)} />
-        <button onClick={save} className="btn-primary !py-2 !px-4 ml-auto">Save attendance</button>
+        <input type="date" className="input flex-1 min-w-[9rem] max-w-[200px]" value={date} onChange={(e) => setDate(e.target.value)} />
+        <button onClick={save} className="btn-primary !py-2 !px-4 w-full sm:w-auto sm:ml-auto">Save attendance</button>
       </div>
       <ul className="divide-y divide-ink/5">
-        {students.length === 0 && <li className="py-4 text-ink/60 text-sm">No students yet. (Login as admin to seed users.)</li>}
+        {students.length === 0 && <li className="py-4 text-ink/70 text-sm">No students yet. (Login as admin to seed users.)</li>}
         {students.map((s) => (
           <li key={s.id} className="py-3 flex items-center justify-between gap-3 flex-wrap">
             <div className="flex items-center gap-3">
@@ -106,7 +144,7 @@ function AttendanceTab({ gradient }) {
               </div>
               <div>
                 <div className="font-bold">{s.childName || s.name}</div>
-                <div className="text-xs text-ink/60">Parent: {s.name}</div>
+                <div className="text-xs text-ink/70">Parent: {s.name}</div>
               </div>
             </div>
             <div className="flex gap-1">
@@ -183,15 +221,15 @@ function AnnouncementTab() {
       <div className="premium-card">
         <h3 className="heading text-lg mb-3 flex items-center gap-2"><span>📣</span> Recent announcements</h3>
         {items.length === 0 ? (
-          <p className="text-ink/60 text-sm">Nothing posted yet.</p>
+          <p className="text-ink/70 text-sm">Nothing posted yet.</p>
         ) : (
           <ul className="space-y-3 max-h-96 overflow-auto scroll-shadow pr-2">
             {items.map((n) => (
               <li key={n._id} className="rounded-2xl pl-4 pr-3 py-3"
-                  style={{ background: 'linear-gradient(90deg, rgba(78,205,196,0.10), transparent)', borderLeft: '4px solid #4ECDC4' }}>
+                  style={{ background: 'linear-gradient(90deg, rgba(255, 176, 0,0.10), transparent)', borderLeft: '4px solid #FFB000' }}>
                 <div className="font-bold">{n.title}</div>
                 <div className="text-sm text-ink/70">{n.body}</div>
-                <div className="text-xs text-ink/50 mt-1">to {n.audience}</div>
+                <div className="text-xs text-ink/70 mt-1">to {n.audience}</div>
               </li>
             ))}
           </ul>
@@ -204,13 +242,13 @@ function AnnouncementTab() {
 const UPDATES_STORE = 'hll_class_updates';
 
 const CATEGORY_OPTIONS = [
-  { key: 'theme', label: "Today's Theme", emoji: '🎨', gradient: 'linear-gradient(135deg, #FF6B6B 0%, #FF9F68 100%)' },
-  { key: 'story', label: 'Storytime', emoji: '📖', gradient: 'linear-gradient(135deg, #4ECDC4 0%, #6C63FF 100%)' },
-  { key: 'music', label: 'Music & Dance', emoji: '🎵', gradient: 'linear-gradient(135deg, #FFD93D 0%, #FF9F68 100%)' },
-  { key: 'art', label: 'Art & Craft', emoji: '🖌️', gradient: 'linear-gradient(135deg, #FF9F68 0%, #FFD93D 100%)' },
-  { key: 'outdoor', label: 'Outdoor Play', emoji: '🌳', gradient: 'linear-gradient(135deg, #8BC34A 0%, #4ECDC4 100%)' },
-  { key: 'snack', label: 'Snack / Meal', emoji: '🍎', gradient: 'linear-gradient(135deg, #FF6B6B 0%, #FFD93D 100%)' },
-  { key: 'note', label: 'Note to Parents', emoji: '📝', gradient: 'linear-gradient(135deg, #6C63FF 0%, #FF6B6B 100%)' },
+  { key: 'theme', label: "Today's Theme", emoji: '🎨', gradient: 'linear-gradient(135deg, #FF6A00 0%, #FF8F1F 100%)' },
+  { key: 'story', label: 'Storytime', emoji: '📖', gradient: 'linear-gradient(135deg, #FFB000 0%, #F25C00 100%)' },
+  { key: 'music', label: 'Music & Dance', emoji: '🎵', gradient: 'linear-gradient(135deg, #FFC21A 0%, #FF8F1F 100%)' },
+  { key: 'art', label: 'Art & Craft', emoji: '🖌️', gradient: 'linear-gradient(135deg, #FF8F1F 0%, #FFC21A 100%)' },
+  { key: 'outdoor', label: 'Outdoor Play', emoji: '🌳', gradient: 'linear-gradient(135deg, #FFD23F 0%, #FFB000 100%)' },
+  { key: 'snack', label: 'Snack / Meal', emoji: '🍎', gradient: 'linear-gradient(135deg, #FF6A00 0%, #FFC21A 100%)' },
+  { key: 'note', label: 'Note to Parents', emoji: '📝', gradient: 'linear-gradient(135deg, #F25C00 0%, #FF6A00 100%)' },
 ];
 
 function loadUpdates() {
@@ -297,7 +335,7 @@ function UpdatesTab() {
                 key={c.key}
                 onClick={() => setForm({ ...form, category: c.key })}
                 className={`rounded-xl p-2 text-left text-xs font-bold transition ${form.category === c.key ? 'text-white' : 'bg-white border border-ink/10 text-ink/80 hover:border-teal/40'}`}
-                style={form.category === c.key ? { background: c.gradient, boxShadow: '0 10px 24px -10px rgba(31,42,68,0.35)' } : undefined}
+                style={form.category === c.key ? { background: c.gradient, boxShadow: '0 10px 24px -10px rgba(15, 45, 74,0.35)' } : undefined}
               >
                 <span className="text-base mr-1">{c.emoji}</span>
                 {c.label}
@@ -349,7 +387,7 @@ function UpdatesTab() {
         </div>
 
         <div className="rounded-2xl p-4 text-white"
-             style={{ background: activeCat.gradient, boxShadow: '0 18px 40px -16px rgba(31,42,68,0.35)' }}>
+             style={{ background: activeCat.gradient, boxShadow: '0 18px 40px -16px rgba(15, 45, 74,0.35)' }}>
           <div className="flex items-start justify-between gap-2">
             <div className="text-xs font-bold uppercase opacity-90 flex items-center gap-1">
               {activeCat.emoji} {activeCat.label}
@@ -381,14 +419,14 @@ function UpdatesTab() {
           )}
         </div>
         {items.length === 0 ? (
-          <p className="text-ink/60 text-sm">Nothing posted yet. Use the form on the left to share today's activities with parents.</p>
+          <p className="text-ink/70 text-sm">Nothing posted yet. Use the form on the left to share today's activities with parents.</p>
         ) : (
           <div className="grid sm:grid-cols-2 gap-3">
             {items.map((it) => {
               const cat = CATEGORY_OPTIONS.find((c) => c.key === it.category) || CATEGORY_OPTIONS[CATEGORY_OPTIONS.length - 1];
               return (
                 <div key={it.id} className="relative rounded-2xl p-4 text-white hover-lift"
-                     style={{ background: cat.gradient, boxShadow: '0 18px 40px -16px rgba(31,42,68,0.35)' }}>
+                     style={{ background: cat.gradient, boxShadow: '0 18px 40px -16px rgba(15, 45, 74,0.35)' }}>
                   <div className="flex items-start justify-between gap-2 pr-16">
                     <div className="text-xs font-bold uppercase opacity-90 flex items-center gap-1">
                       {cat.emoji} {cat.label}

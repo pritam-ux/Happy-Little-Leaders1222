@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../api.js';
-import { Blob, Sparkle, GradientStripe } from '../components/Decor.jsx';
+import { motion } from 'framer-motion';
+import { AccountHero, Bar, Empty, Panel, Tabs, formatDay, initials } from '../components/AccountUI.jsx';
 import { buildGoogleCalendarUrl, display12h, freeSlot } from '../components/SlotBooking.jsx';
 
 const TABS = [
@@ -40,42 +41,147 @@ export default function AdminDashboard() {
     admins: users.filter((u) => u.role === 'admin').length,
   };
 
+  const byProgram = groupByProgram(inquiries);
+  const topProgram = Math.max(1, ...PROGRAM_ORDER.map((k) => byProgram[k]?.length || 0));
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const allVisits = [...visits, ...inquiries.filter((i) => i.intent === 'visit')];
+  const upcoming = allVisits
+    .filter((v) => v.preferredDate && v.preferredDate >= todayIso)
+    .sort((a, b) => a.preferredDate.localeCompare(b.preferredDate));
+  const newThisWeek = inquiries.filter((i) => i.createdAt && Date.now() - new Date(i.createdAt).getTime() < 7 * 86400000).length;
+  const recentInquiries = [...inquiries].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)).slice(0, 4);
+  const campusCount = inquiries.reduce((acc, i) => {
+    const key = i.campus || i.branch || 'Not chosen';
+    acc[key] = (acc[key] || 0) + 1;
+    return acc;
+  }, {});
+  const tabs = TABS.map((t) => ({
+    ...t,
+    count: { users: users.length, inquiries: inquiries.length, visits: allVisits.length, announcements: announcements.length }[t.id],
+  }));
+
   return (
     <>
-      <GradientStripe />
       <section className="relative overflow-hidden bg-section-indigo">
-        <Blob tone="indigo" size="w-80 h-80" className="-top-20 -left-20" />
-        <Blob tone="teal" size="w-72 h-72" className="-bottom-10 -right-20" style={{ animationDelay: '-5s' }} />
-        <Blob tone="brand" size="w-64 h-64" className="top-1/3 right-1/4" style={{ animationDelay: '-3s' }} />
+        <div className="section py-6 sm:py-10 relative space-y-6">
+          <AccountHero
+            user={user}
+            role="Administrator account"
+            facts={[
+              { label: 'Signed in as', value: user?.email },
+              { label: 'Access', value: 'Users, enquiries, visits, announcements' },
+            ]}
+            stats={[
+              { label: 'Enquiries', value: inquiries.length, icon: '📨', hint: `${newThisWeek} new in the last 7 days` },
+              { label: 'Visits coming up', value: upcoming.length, icon: '📅', hint: upcoming[0] ? `next ${formatDay(upcoming[0].preferredDate)}` : 'none booked' },
+              { label: 'Parents', value: counts.parents, icon: '👪', hint: `${counts.teachers} ${counts.teachers === 1 ? 'teacher' : 'teachers'}, ${counts.admins} ${counts.admins === 1 ? 'admin' : 'admins'}` },
+              { label: 'Announcements', value: announcements.length, icon: '📣', hint: 'live for families' },
+            ]}
+          />
 
-        <div className="section py-10 relative">
-          <span className="chip-indigo inline-flex items-center gap-2"><Sparkle size={12} /> Administrator</span>
-          <h1 className="heading text-3xl mt-3">
-            Welcome, <span className="gradient-text-cool">{user?.name?.split(' ')[0]}</span> 🧑‍💼
-          </h1>
+          <Tabs tabs={tabs} value={tab} onChange={setTab} />
 
-          <div className="mt-6 flex gap-2 flex-wrap">
-            {TABS.map((t) => (
-              <button
-                key={t.id}
-                onClick={() => setTab(t.id)}
-                className={`px-4 py-2 rounded-full text-sm font-bold transition capitalize ${
-                  tab === t.id ? 'text-white' : 'bg-white border border-ink/10 text-ink/80 hover:border-indigo2/40'
-                }`}
-                style={tab === t.id ? { background: 'linear-gradient(135deg, #6C63FF 0%, #4ECDC4 100%)', boxShadow: '0 18px 40px -16px rgba(108,99,255,0.45)' } : undefined}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="mt-6">
+          <div>
             {tab === 'overview' && (
-              <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <Stat label="Parents" value={counts.parents} icon="👪" gradient="linear-gradient(135deg, #FF6B6B 0%, #FF9F68 100%)" />
-                <Stat label="Teachers" value={counts.teachers} icon="👩‍🏫" gradient="linear-gradient(135deg, #4ECDC4 0%, #8BC34A 100%)" />
-                <Stat label="Inquiries" value={inquiries.length} icon="📨" gradient="linear-gradient(135deg, #FFD93D 0%, #FF9F68 100%)" />
-                <Stat label="Visit requests" value={visits.length} icon="📅" gradient="linear-gradient(135deg, #6C63FF 0%, #4ECDC4 100%)" />
+              <div className="grid gap-6 lg:grid-cols-2">
+                <Panel title="Enquiries by programme" icon="📊">
+                  {inquiries.length === 0 ? (
+                    <Empty>No enquiries yet. They appear here as families send the form.</Empty>
+                  ) : (
+                    <div className="space-y-3.5">
+                      {PROGRAM_ORDER.filter((k) => byProgram[k]?.length).map((k, i) => (
+                        <Bar key={k} label={`${PROGRAM_THEME[k].icon} ${k}`} value={byProgram[k].length} max={topProgram} right={byProgram[k].length} delay={i * 0.08} />
+                      ))}
+                      <div className="flex flex-wrap gap-2 pt-2">
+                        {Object.entries(campusCount).map(([campus, n]) => (
+                          <span key={campus} className="chip">{campus}: {n}</span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </Panel>
+
+                <Panel
+                  title="Next campus visits"
+                  icon="🗓️"
+                  action={<button onClick={() => setTab('visits')} className="text-sm font-bold text-brand-600 hover:underline">See all</button>}
+                >
+                  {upcoming.length === 0 ? (
+                    <Empty>No visits are booked for the coming days.</Empty>
+                  ) : (
+                    <ul className="space-y-2.5">
+                      {upcoming.slice(0, 4).map((v, i) => (
+                        <motion.li
+                          key={v._id}
+                          className="flex items-center gap-3 rounded-2xl border-2 border-ink/10 p-3"
+                          initial={{ opacity: 0, x: 40 }}
+                          whileInView={{ opacity: 1, x: 0 }}
+                          viewport={{ once: true }}
+                          transition={{ type: 'spring', stiffness: 220, damping: 22, delay: i * 0.08 }}
+                        >
+                          <span className="grid h-14 w-14 flex-shrink-0 place-items-center rounded-2xl bg-ink text-center leading-none text-white">
+                            <span>
+                              <span className="block font-display text-xl font-extrabold text-gold">{formatDay(v.preferredDate, { day: 'numeric' })}</span>
+                              <span className="block text-[11px] font-semibold">{formatDay(v.preferredDate, { month: 'short' })}</span>
+                            </span>
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block font-display font-bold">{v.name}</span>
+                            <span className="block truncate text-sm text-ink/70">
+                              {[formatDay(v.preferredDate, { weekday: 'long' }), v.slotTime, v.branch || v.campus].filter(Boolean).join(', ')}
+                            </span>
+                          </span>
+                          {v.phone && <a href={`tel:${v.phone}`} className="text-sm font-bold text-brand-600 hover:underline">{v.phone}</a>}
+                        </motion.li>
+                      ))}
+                    </ul>
+                  )}
+                </Panel>
+
+                <Panel
+                  title="Latest enquiries"
+                  icon="📨"
+                  action={<button onClick={() => setTab('inquiries')} className="text-sm font-bold text-brand-600 hover:underline">See all</button>}
+                >
+                  {recentInquiries.length === 0 ? (
+                    <Empty>Nothing new.</Empty>
+                  ) : (
+                    <ul className="divide-y-2 divide-ink/5">
+                      {recentInquiries.map((i) => (
+                        <li key={i._id} className="flex items-start gap-3 py-3">
+                          <span className="grid h-10 w-10 flex-shrink-0 place-items-center rounded-full bg-gold font-display font-extrabold text-ink" aria-hidden="true">
+                            {initials(i.name)}
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="flex flex-wrap items-baseline gap-x-2">
+                              <span className="font-display font-bold">{i.name || 'No name given'}</span>
+                              <span className="text-xs text-ink/70">{i.createdAt ? formatDay(i.createdAt) : ''}</span>
+                            </span>
+                            <span className="block text-sm text-ink/70">
+                              {[i.program, i.childAge && `age ${i.childAge}`, i.campus].filter(Boolean).join(', ')}
+                            </span>
+                            {i.message && <span className="block truncate text-sm text-ink/70">“{i.message}”</span>}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </Panel>
+
+                <Panel title="People with accounts" icon="👥">
+                  <div className="space-y-3.5">
+                    <Bar label="Parents" value={counts.parents} max={Math.max(1, users.length)} right={counts.parents} />
+                    <Bar label="Teachers" value={counts.teachers} max={Math.max(1, users.length)} right={counts.teachers} delay={0.08} />
+                    <Bar label="Administrators" value={counts.admins} max={Math.max(1, users.length)} right={counts.admins} delay={0.16} />
+                  </div>
+                  {announcements[0] && (
+                    <div className="mt-5 rounded-2xl bg-ink p-4 text-white">
+                      <div className="text-[11px] font-bold text-gold">Latest announcement</div>
+                      <div className="font-display text-lg font-bold leading-snug">{announcements[0].title}</div>
+                      <div className="text-sm text-white/75">{announcements[0].body}</div>
+                    </div>
+                  )}
+                </Panel>
               </div>
             )}
 
@@ -124,11 +230,11 @@ function Stat({ label, value, icon, gradient }) {
     <div className="premium-card hover-lift">
       <div className="flex items-center gap-3">
         <div className="w-14 h-14 rounded-2xl grid place-items-center text-2xl text-white"
-             style={{ background: gradient, boxShadow: '0 18px 40px -16px rgba(31,42,68,0.35)' }}>
+             style={{ background: gradient, boxShadow: '0 18px 40px -16px rgba(15, 45, 74,0.35)' }}>
           {icon}
         </div>
         <div>
-          <div className="text-sm text-ink/60 font-semibold">{label}</div>
+          <div className="text-sm text-ink/70 font-semibold">{label}</div>
           <div className="text-2xl font-display font-extrabold">{value}</div>
         </div>
       </div>
@@ -139,7 +245,7 @@ function Stat({ label, value, icon, gradient }) {
 const ROLE_PILL = {
   admin: 'bg-indigo2/10 text-indigo2-600 ring-indigo2/30',
   teacher: 'bg-teal/10 text-teal-600 ring-teal/30',
-  parent: 'bg-brand/10 text-brand ring-brand/30',
+  parent: 'bg-brand/10 text-brand-700 ring-brand/30',
 };
 
 function UsersTab({ users, setUsers }) {
@@ -157,11 +263,50 @@ function UsersTab({ users, setUsers }) {
     setUsers((arr) => arr.filter((u) => u.id !== id));
   }
 
+  const roleSelect = (u) => (
+    <select className="input !py-1 !px-2 text-xs max-w-[120px]" value={u.role} onChange={(e) => changeRole(u.id, e.target.value)}>
+      <option value="parent">parent</option>
+      <option value="teacher">teacher</option>
+      <option value="admin">admin</option>
+    </select>
+  );
+
   return (
-    <div className="premium-card overflow-x-auto">
-      <table className="min-w-full text-sm">
+    <>
+      {/* Phones: stacked cards — a 5-column table is unreadable at 360px */}
+      <div className="md:hidden space-y-3">
+        {users.length === 0 && (
+          <div className="premium-card"><p className="text-ink/70 text-sm">No users.</p></div>
+        )}
+        {users.map((u) => (
+          <div key={u.id} className="premium-card !p-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <div className="font-bold break-words">{u.name}</div>
+                <div className="text-xs text-ink/70 break-all">{u.email}</div>
+                <div className="text-xs text-ink/70 mt-1">
+                  Joined {u.createdAt ? new Date(u.createdAt).toLocaleDateString() : '—'}
+                </div>
+              </div>
+              <span className={`px-2.5 py-1 rounded-full text-xs font-bold ring-1 flex-shrink-0 ${ROLE_PILL[u.role] || ''}`}>{u.role}</span>
+            </div>
+            <div className="mt-3 flex items-center gap-2">
+              {roleSelect(u)}
+              <button
+                onClick={() => remove(u.id)}
+                className="ml-auto px-3 py-1.5 rounded-full text-xs font-bold text-red-600 bg-red-50 hover:bg-red-100 transition"
+              >
+                🗑 Delete
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="hidden md:block premium-card overflow-x-auto">
+        <table className="min-w-full text-sm">
         <thead>
-          <tr className="text-left text-ink/60 border-b border-ink/10">
+          <tr className="text-left text-ink/70 border-b border-ink/10">
             <th className="py-3 pr-4">Name</th>
             <th className="py-3 pr-4">Email</th>
             <th className="py-3 pr-4">Role</th>
@@ -171,7 +316,7 @@ function UsersTab({ users, setUsers }) {
         </thead>
         <tbody>
           {users.length === 0 && (
-            <tr><td colSpan={5} className="py-6 text-center text-ink/60">No users.</td></tr>
+            <tr><td colSpan={5} className="py-6 text-center text-ink/70">No users.</td></tr>
           )}
           {users.map((u) => (
             <tr key={u.id} className="border-t border-ink/5 hover:bg-ink/[0.02] transition">
@@ -180,31 +325,30 @@ function UsersTab({ users, setUsers }) {
               <td className="py-3 pr-4">
                 <span className={`px-2.5 py-1 rounded-full text-xs font-bold ring-1 ${ROLE_PILL[u.role] || ''}`}>{u.role}</span>
               </td>
-              <td className="py-3 pr-4 text-ink/60">{u.createdAt ? new Date(u.createdAt).toLocaleDateString() : '—'}</td>
-              <td className="py-3 flex gap-2">
-                <select className="input !py-1 !px-2 text-xs max-w-[110px]" value={u.role} onChange={(e) => changeRole(u.id, e.target.value)}>
-                  <option value="parent">parent</option>
-                  <option value="teacher">teacher</option>
-                  <option value="admin">admin</option>
-                </select>
-                <button onClick={() => remove(u.id)} className="text-red-500 text-xs font-bold hover:underline">Delete</button>
+              <td className="py-3 pr-4 text-ink/70">{u.createdAt ? new Date(u.createdAt).toLocaleDateString() : '—'}</td>
+              <td className="py-3">
+                <div className="flex gap-2 items-center">
+                  {roleSelect(u)}
+                  <button onClick={() => remove(u.id)} className="text-red-500 text-xs font-bold hover:underline">Delete</button>
+                </div>
               </td>
             </tr>
           ))}
         </tbody>
-      </table>
-    </div>
+        </table>
+      </div>
+    </>
   );
 }
 
 const PROGRAM_ORDER = ['Playgroup', 'Nursery', 'LKG', 'UKG', 'Daycare', 'Other'];
 const PROGRAM_THEME = {
-  Playgroup: { gradient: 'linear-gradient(135deg, #FF6B6B 0%, #FF9F68 100%)', accent: 'text-brand', icon: '🧸' },
-  Nursery: { gradient: 'linear-gradient(135deg, #FF9F68 0%, #FFD93D 100%)', accent: 'text-amber-600', icon: '🎨' },
-  LKG: { gradient: 'linear-gradient(135deg, #FFD93D 0%, #8BC34A 100%)', accent: 'text-leaf-600', icon: '📚' },
-  UKG: { gradient: 'linear-gradient(135deg, #4ECDC4 0%, #6C63FF 100%)', accent: 'text-indigo2-600', icon: '🚀' },
-  Daycare: { gradient: 'linear-gradient(135deg, #6C63FF 0%, #FF6B6B 100%)', accent: 'text-indigo2-600', icon: '🍼' },
-  Other: { gradient: 'linear-gradient(135deg, #1F2A44 0%, #6C63FF 100%)', accent: 'text-ink', icon: '✉️' },
+  Playgroup: { gradient: 'linear-gradient(135deg, #FF6A00 0%, #FF8F1F 100%)', accent: 'text-brand', icon: '🧸' },
+  Nursery: { gradient: 'linear-gradient(135deg, #FF8F1F 0%, #FFC21A 100%)', accent: 'text-amber-600', icon: '🎨' },
+  LKG: { gradient: 'linear-gradient(135deg, #FFC21A 0%, #FFD23F 100%)', accent: 'text-leaf-600', icon: '📚' },
+  UKG: { gradient: 'linear-gradient(135deg, #FFB000 0%, #F25C00 100%)', accent: 'text-indigo2-600', icon: '🚀' },
+  Daycare: { gradient: 'linear-gradient(135deg, #F25C00 0%, #FF6A00 100%)', accent: 'text-indigo2-600', icon: '🍼' },
+  Other: { gradient: 'linear-gradient(135deg, #0F2D4A 0%, #F25C00 100%)', accent: 'text-ink', icon: '✉️' },
 };
 
 function groupByProgram(items) {
@@ -226,7 +370,7 @@ function InquiriesTab({ items, onDelete }) {
   const sections = PROGRAM_ORDER.filter((p) => groups[p]?.length);
 
   if (enquiries.length === 0 && visits.length === 0) {
-    return <div className="premium-card"><p className="text-ink/60 text-sm">No inquiries yet.</p></div>;
+    return <div className="premium-card"><p className="text-ink/70 text-sm">No inquiries yet.</p></div>;
   }
 
   return (
@@ -234,7 +378,7 @@ function InquiriesTab({ items, onDelete }) {
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
         {PROGRAM_ORDER.map((p) => (
           <div key={p} className="rounded-2xl p-3 text-white text-center"
-               style={{ background: PROGRAM_THEME[p].gradient, boxShadow: '0 14px 28px -14px rgba(31,42,68,0.35)' }}>
+               style={{ background: PROGRAM_THEME[p].gradient, boxShadow: '0 14px 28px -14px rgba(15, 45, 74,0.35)' }}>
             <div className="text-lg">{PROGRAM_THEME[p].icon}</div>
             <div className="text-xl font-display font-extrabold leading-tight">{groups[p]?.length || 0}</div>
             <div className="text-[11px] font-semibold opacity-90 leading-tight">{p}</div>
@@ -246,7 +390,7 @@ function InquiriesTab({ items, onDelete }) {
         <ProgramSection
           title="Visit Bookings (via Enquiry Form)"
           count={visits.length}
-          gradient="linear-gradient(135deg, #4ECDC4 0%, #6C63FF 100%)"
+          gradient="linear-gradient(135deg, #FFB000 0%, #F25C00 100%)"
           icon="📅"
           items={visits}
           onDelete={onDelete}
@@ -273,7 +417,7 @@ function ProgramSection({ title, count, gradient, icon, items, onDelete }) {
     <div className="premium-card">
       <div className="flex items-center gap-3 mb-4">
         <span className="w-10 h-10 rounded-2xl grid place-items-center text-white text-xl"
-              style={{ background: gradient, boxShadow: '0 14px 28px -14px rgba(31,42,68,0.35)' }}>
+              style={{ background: gradient, boxShadow: '0 14px 28px -14px rgba(15, 45, 74,0.35)' }}>
           {icon}
         </span>
         <h3 className="heading text-lg">{title}</h3>
@@ -284,31 +428,31 @@ function ProgramSection({ title, count, gradient, icon, items, onDelete }) {
         {items.map((i) => (
           <li key={i._id} className="py-3">
             <div className="flex justify-between gap-3 flex-wrap">
-              <div className="flex items-start gap-3">
+              <div className="flex items-start gap-3 min-w-0 flex-1">
                 <div className="w-10 h-10 rounded-2xl grid place-items-center text-white text-sm font-bold flex-shrink-0"
                      style={{ background: gradient }}>
                   {i.name?.[0]?.toUpperCase() || 'I'}
                 </div>
-                <div>
+                <div className="min-w-0">
                   <div className="font-bold">
                     {i.name}
-                    {i.phone && <> · <a href={`tel:${i.phone}`} className="text-sm font-normal text-ink/50 hover:text-brand transition">{i.phone}</a></>}
+                    {i.phone && <> · <a href={`tel:${i.phone}`} className="text-sm font-normal text-ink/70 hover:text-brand transition">{i.phone}</a></>}
                   </div>
                   {(i.childName || i.childAge) && (
-                    <div className="text-xs text-ink/60">
+                    <div className="text-xs text-ink/70">
                       Child: <b className="text-ink">{i.childName || '—'}</b>{i.childAge && <> · {i.childAge} yrs</>}
                     </div>
                   )}
                   {i.message && <div className="text-sm text-ink/70 mt-0.5">{i.message}</div>}
-                  <div className="text-xs text-ink/50 mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
-                    {i.email && <span>📧 {i.email}</span>}
+                  <div className="text-xs text-ink/70 mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
+                    {i.email && <span className="break-all">📧 {i.email}</span>}
                     {i.campus && <span>📍 <b className="text-teal-600">{i.campus}</b></span>}
                     {i.createdAt && <span>🕒 {new Date(i.createdAt).toLocaleString()}</span>}
                   </div>
                 </div>
               </div>
-              <div className="flex flex-col items-end gap-2">
-                <div className="flex gap-1">
+              <div className="flex flex-row-reverse sm:flex-col items-center sm:items-end gap-2 w-full sm:w-auto">
+                <div className="flex gap-1 mr-auto sm:mr-0">
                   {i.source && <span className="chip-gold !text-[10px] h-fit">{i.source}</span>}
                   {i.intent === 'visit' && <span className="chip-teal !text-[10px] h-fit">visit</span>}
                 </div>
@@ -337,7 +481,7 @@ function VisitsTab({ items, onDelete }) {
   slot.sort((a, b) => new Date(a.preferredDate + 'T' + (a.slotTime || '00:00')) - new Date(b.preferredDate + 'T' + (b.slotTime || '00:00')));
 
   if (items.length === 0) {
-    return <div className="premium-card"><p className="text-ink/60 text-sm">No visit requests yet.</p></div>;
+    return <div className="premium-card"><p className="text-ink/70 text-sm">No visit requests yet.</p></div>;
   }
 
   return (
@@ -346,10 +490,10 @@ function VisitsTab({ items, onDelete }) {
         <div className="premium-card">
           <div className="flex items-center gap-3 mb-4">
             <span className="w-10 h-10 rounded-2xl grid place-items-center text-white text-xl"
-                  style={{ background: 'linear-gradient(135deg, #FF6B6B 0%, #FFD93D 100%)' }}>🎯</span>
+                  style={{ background: 'linear-gradient(135deg, #FF6A00 0%, #FFC21A 100%)' }}>🎯</span>
             <h3 className="heading text-lg">Slot Bookings</h3>
             <span className="ml-auto px-3 py-1 rounded-full text-xs font-bold text-white"
-                  style={{ background: 'linear-gradient(135deg, #FF6B6B 0%, #FFD93D 100%)' }}>{slot.length}</span>
+                  style={{ background: 'linear-gradient(135deg, #FF6A00 0%, #FFC21A 100%)' }}>{slot.length}</span>
           </div>
           <ul className="grid sm:grid-cols-2 gap-3">
             {slot.map((i) => <SlotRow key={i._id} item={i} onDelete={onDelete} />)}
@@ -361,10 +505,10 @@ function VisitsTab({ items, onDelete }) {
         <div className="premium-card">
           <div className="flex items-center gap-3 mb-4">
             <span className="w-10 h-10 rounded-2xl grid place-items-center text-white text-xl"
-                  style={{ background: 'linear-gradient(135deg, #6C63FF 0%, #4ECDC4 100%)' }}>📅</span>
+                  style={{ background: 'linear-gradient(135deg, #F25C00 0%, #FFB000 100%)' }}>📅</span>
             <h3 className="heading text-lg">Other Visit Requests</h3>
             <span className="ml-auto px-3 py-1 rounded-full text-xs font-bold text-white"
-                  style={{ background: 'linear-gradient(135deg, #6C63FF 0%, #4ECDC4 100%)' }}>{other.length}</span>
+                  style={{ background: 'linear-gradient(135deg, #F25C00 0%, #FFB000 100%)' }}>{other.length}</span>
           </div>
           <ul className="divide-y divide-ink/5">
             {other.map((i) => <VisitRow key={i._id} item={i} onDelete={onDelete} />)}
@@ -387,20 +531,20 @@ function SlotRow({ item: i, onDelete }) {
   const niceDate = i.preferredDate ? new Date(i.preferredDate).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) : '';
   return (
     <li className="relative rounded-2xl p-4 ring-1 ring-brand/20"
-        style={{ background: 'linear-gradient(135deg, rgba(255,107,107,0.07) 0%, rgba(255,217,61,0.07) 100%)' }}>
+        style={{ background: 'linear-gradient(135deg, rgba(255, 106, 0,0.07) 0%, rgba(255, 194, 26,0.07) 100%)' }}>
       <div className="flex items-start gap-3">
         <div className="w-11 h-11 rounded-2xl grid place-items-center text-white text-sm font-bold flex-shrink-0"
-             style={{ background: 'linear-gradient(135deg, #FF6B6B 0%, #FFD93D 100%)' }}>
+             style={{ background: 'linear-gradient(135deg, #FF6A00 0%, #FFC21A 100%)' }}>
           {i.name?.[0]?.toUpperCase() || 'S'}
         </div>
         <div className="flex-1 min-w-0">
           <div className="font-bold">{i.name}</div>
-          {i.childName && <div className="text-xs text-ink/60">Child: <b className="text-ink">{i.childName}</b></div>}
-          <a href={`tel:${i.phone}`} className="text-xs text-ink/60 hover:text-brand transition">📞 {i.phone}</a>
+          {i.childName && <div className="text-xs text-ink/70">Child: <b className="text-ink">{i.childName}</b></div>}
+          <a href={`tel:${i.phone}`} className="text-xs text-ink/70 hover:text-brand transition">📞 {i.phone}</a>
         </div>
       </div>
       <div className="mt-3 rounded-xl p-2.5 text-white"
-           style={{ background: 'linear-gradient(135deg, #FF6B6B 0%, #FF9F68 100%)' }}>
+           style={{ background: 'linear-gradient(135deg, #FF6A00 0%, #FF8F1F 100%)' }}>
         <div className="flex items-center justify-between gap-2 text-xs">
           <span className="font-bold">🕒 {display12h(i.slotTime) || '—'}</span>
           <span className="opacity-90">📍 {i.branch || i.campus}</span>
@@ -413,7 +557,7 @@ function SlotRow({ item: i, onDelete }) {
           target="_blank"
           rel="noreferrer"
           className="flex-1 inline-flex items-center justify-center gap-1 px-3 py-2 rounded-full text-xs font-bold text-white"
-          style={{ background: 'linear-gradient(135deg, #4ECDC4 0%, #6C63FF 100%)', boxShadow: '0 12px 24px -10px rgba(78,205,196,0.55)' }}
+          style={{ background: 'linear-gradient(135deg, #FFB000 0%, #F25C00 100%)', boxShadow: '0 12px 24px -10px rgba(255, 176, 0,0.55)' }}
         >
           📅 Add to Google Calendar
         </a>
@@ -444,26 +588,26 @@ function VisitRow({ item: i, onDelete }) {
     <li className="py-3 flex justify-between gap-3 flex-wrap items-center">
       <div className="flex items-center gap-3">
         <div className="w-10 h-10 rounded-2xl grid place-items-center text-white text-sm font-bold"
-             style={{ background: 'linear-gradient(135deg, #6C63FF 0%, #4ECDC4 100%)' }}>
+             style={{ background: 'linear-gradient(135deg, #F25C00 0%, #FFB000 100%)' }}>
           {i.name?.[0] || 'V'}
         </div>
         <div>
-          <div className="font-bold">{i.name} · <a href={`tel:${i.phone}`} className="text-sm font-normal text-ink/50 hover:text-brand transition">{i.phone}</a></div>
+          <div className="font-bold">{i.name} · <a href={`tel:${i.phone}`} className="text-sm font-normal text-ink/70 hover:text-brand transition">{i.phone}</a></div>
           <div className="text-sm text-ink/70">{i.notes || i.message || 'No notes'}</div>
           {i._origin === 'inquiries' && (
-            <div className="text-[10px] text-ink/50 mt-0.5">via enquiry form</div>
+            <div className="text-[10px] text-ink/70 mt-0.5">via enquiry form</div>
           )}
         </div>
       </div>
       <div className="flex items-center gap-3 flex-wrap justify-end">
         <div className="text-right text-sm">
-          <div className="font-bold text-brand">{i.preferredDate || (i.createdAt && new Date(i.createdAt).toLocaleDateString())}</div>
-          <div className="text-ink/60">{i.branch || i.campus}</div>
+          <div className="font-bold text-brand-700">{i.preferredDate || (i.createdAt && new Date(i.createdAt).toLocaleDateString())}</div>
+          <div className="text-ink/70">{i.branch || i.campus}</div>
         </div>
         {gcal && (
           <a href={gcal} target="_blank" rel="noreferrer"
              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold text-white"
-             style={{ background: 'linear-gradient(135deg, #4ECDC4 0%, #6C63FF 100%)' }}>
+             style={{ background: 'linear-gradient(135deg, #FFB000 0%, #F25C00 100%)' }}>
             📅 Calendar
           </a>
         )}
@@ -511,17 +655,17 @@ function AnnouncementsTab({ items, setItems }) {
       <div className="premium-card">
         <h3 className="heading text-lg mb-3 flex items-center gap-2"><span>📣</span> All announcements</h3>
         {items.length === 0 ? (
-          <p className="text-ink/60 text-sm">None yet.</p>
+          <p className="text-ink/70 text-sm">None yet.</p>
         ) : (
           <ul className="space-y-3">
             {items.map((n) => (
               <li key={n._id} className="rounded-2xl pl-4 pr-3 py-3 flex justify-between gap-3"
-                  style={{ background: 'linear-gradient(90deg, rgba(108,99,255,0.08), transparent)', borderLeft: '4px solid #6C63FF' }}>
-                <div>
+                  style={{ background: 'linear-gradient(90deg, rgba(242, 92, 0,0.08), transparent)', borderLeft: '4px solid #F25C00' }}>
+                <div className="min-w-0">
                   <div className="font-bold">{n.title}</div>
                   <div className="text-sm text-ink/70">{n.body}</div>
                 </div>
-                <button onClick={() => remove(n._id)} className="text-red-500 text-xs font-bold hover:underline">Delete</button>
+                <button onClick={() => remove(n._id)} className="text-red-500 text-xs font-bold hover:underline flex-shrink-0 self-start">Delete</button>
               </li>
             ))}
           </ul>

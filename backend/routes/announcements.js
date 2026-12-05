@@ -1,31 +1,27 @@
 const router = require('express').Router();
+const mongoose = require('mongoose');
 const Announcement = require('../models/Announcement');
 const { requireAuth, requireRole } = require('../middleware/auth');
+const { schemas, validate, wrap } = require('../lib/validate');
 
-router.get('/', requireAuth, async (req, res) => {
-  const audienceFilter =
+router.get('/', requireAuth, wrap(async (req, res) => {
+  const filter =
     req.user.role === 'admin'
       ? {}
-      : { audience: { $in: ['all', req.user.role === 'parent' ? 'parents' : 'teachers'] } };
-  const items = await Announcement.find(audienceFilter).sort({ createdAt: -1 }).limit(50);
+      // trusted(): this operator is written by us, not taken from the request
+      : { audience: mongoose.trusted({ $in: ['all', req.user.role === 'parent' ? 'parents' : 'teachers'] }) };
+  const items = await Announcement.find(filter).sort({ createdAt: -1 }).limit(50);
   res.json(items);
-});
+}));
 
-router.post('/', requireAuth, requireRole('teacher', 'admin'), async (req, res) => {
-  const { title, body, audience } = req.body;
-  if (!title || !body) return res.status(400).json({ message: 'title and body required' });
-  const item = await Announcement.create({
-    title,
-    body,
-    audience: audience || 'all',
-    postedBy: req.user._id,
-  });
+router.post('/', requireAuth, requireRole('teacher', 'admin'), validate(schemas.announcement), wrap(async (req, res) => {
+  const item = await Announcement.create({ ...req.valid.body, postedBy: req.user._id });
   res.status(201).json(item);
-});
+}));
 
-router.delete('/:id', requireAuth, requireRole('admin'), async (req, res) => {
-  await Announcement.findByIdAndDelete(req.params.id);
+router.delete('/:id', requireAuth, requireRole('admin'), validate(schemas.id, 'params'), wrap(async (req, res) => {
+  await Announcement.findByIdAndDelete(req.valid.params.id);
   res.json({ ok: true });
-});
+}));
 
 module.exports = router;

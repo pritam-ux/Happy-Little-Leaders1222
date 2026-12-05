@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-export default function SmartImage({ src, alt, className = '', wrapClassName = '', fallback = 'from-orange-200 to-pink-200', ...rest }) {
+export default function SmartImage({ src, alt, className = '', wrapClassName = '', fallback = 'from-orange-200 to-amber-200', ...rest }) {
   const [error, setError] = useState(false);
 
   return (

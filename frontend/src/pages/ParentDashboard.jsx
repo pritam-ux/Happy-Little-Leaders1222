@@ -1,7 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { motion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../api.js';
-import { Blob, Sparkle, GradientStripe } from '../components/Decor.jsx';
+import { PHONES, WHATSAPP_URL } from '../config.js';
+import { AccountHero, Bar, Empty, Panel, Ring, formatDay, initials } from '../components/AccountUI.jsx';
+import { PhoneIcon, WhatsAppIcon } from '../components/BrandIcons.jsx';
+
+const STATUS = {
+  present: { label: 'Present', face: '😀', tile: 'bg-emerald-100 text-emerald-800 border-emerald-300' },
+  late: { label: 'Late', face: '⏰', tile: 'bg-amber-100 text-amber-800 border-amber-300' },
+  absent: { label: 'Absent', face: '🏠', tile: 'bg-red-100 text-red-800 border-red-300' },
+};
 
 export default function ParentDashboard() {
   const { user } = useAuth();
@@ -22,152 +31,209 @@ export default function ParentDashboard() {
     });
   }, []);
 
-  const present = attendance.filter((a) => a.status === 'present').length;
-  const total = attendance.length;
-  const pct = total ? Math.round((present / total) * 100) : 0;
+  const child = user?.childName || 'your child';
+
+  const att = useMemo(() => {
+    const days = [...attendance].sort((a, b) => new Date(b.date) - new Date(a.date));
+    const count = (s) => days.filter((d) => d.status === s).length;
+    const present = count('present');
+    const late = count('late');
+    const absent = count('absent');
+    let streak = 0;
+    for (const d of days) {
+      if (d.status === 'absent') break;
+      streak += 1;
+    }
+    return {
+      days,
+      present,
+      late,
+      absent,
+      total: days.length,
+      pct: days.length ? Math.round(((present + late) / days.length) * 100) : 0,
+      streak,
+      classroom: days[0]?.classroom || user?.classroom,
+    };
+  }, [attendance, user]);
+
+  const latest = reports[reports.length - 1];
+  const previous = reports[reports.length - 2];
+  const skills = latest?.skills ? Object.entries(latest.skills) : [];
+  const average = skills.length ? skills.reduce((sum, [, v]) => sum + v, 0) / skills.length : 0;
+  const best = skills.length ? [...skills].sort((a, b) => b[1] - a[1])[0] : null;
+  const news = [...announcements].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 
   return (
-    <>
-      <GradientStripe />
-      <section className="relative overflow-hidden bg-section-warm">
-        <Blob tone="brand" size="w-80 h-80" className="-top-20 -left-20" />
-        <Blob tone="gold" size="w-72 h-72" className="-bottom-10 -right-20" style={{ animationDelay: '-5s' }} />
+    <section className="relative overflow-hidden bg-section-warm">
+      <div className="section py-6 sm:py-10 relative space-y-6">
+        <AccountHero
+          user={user}
+          role="Parent account"
+          facts={[
+            { label: 'Child', value: user?.childName },
+            { label: 'Classroom', value: att.classroom },
+            { label: 'Signed in as', value: user?.email },
+          ]}
+          stats={[
+            { label: 'Attendance', value: att.pct, suffix: '%', icon: '📅', hint: `${att.present + att.late} of ${att.total} days at school` },
+            { label: 'Days in a row', value: att.streak, icon: '🔥', hint: att.streak ? 'without an absence' : 'starts with the next day in' },
+            { label: 'Latest report', value: average ? `${average.toFixed(1)}/5` : 'None yet', icon: '⭐', hint: latest ? latest.term : 'published by the teacher' },
+            { label: 'School news', value: news.length, icon: '📣', hint: news[0] ? `latest ${formatDay(news[0].createdAt, { day: 'numeric', month: 'short' })}` : 'nothing new' },
+          ]}
+        />
 
-        <div className="section py-10 relative">
-          <Header user={user} subtitle={user?.childName ? `Tracking ${user.childName}` : 'Parent dashboard'} />
+        {err && <p className="rounded-2xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">Couldn't load attendance: {err}</p>}
 
-          <div className="grid md:grid-cols-3 gap-4 mt-6">
-            <Stat label="Attendance" value={`${pct}%`} hint={`${present}/${total} days`} icon="📅" gradient="linear-gradient(135deg, #FF6B6B 0%, #FF9F68 100%)" />
-            <Stat label="Announcements" value={announcements.length} hint="Recent updates" icon="📣" gradient="linear-gradient(135deg, #4ECDC4 0%, #6C63FF 100%)" />
-            <Stat label="Reports" value={reports.length} hint="Progress reports" icon="📈" gradient="linear-gradient(135deg, #FFD93D 0%, #FF9F68 100%)" />
-          </div>
-
-          <div className="grid md:grid-cols-2 gap-6 mt-8">
-            <Card title="Recent attendance" icon="🗓️" tone="brand">
-              {attendance.length === 0 ? (
-                <p className="text-ink/60 text-sm">No attendance records yet.</p>
-              ) : (
-                <ul className="divide-y divide-ink/5">
-                  {attendance.slice(0, 8).map((a) => (
-                    <li key={a._id} className="flex justify-between items-center py-2.5 text-sm">
-                      <span className="font-medium">{a.date}</span>
-                      <StatusPill status={a.status} />
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Card>
-
-            <Card title="Announcements" icon="📣" tone="indigo">
-              {announcements.length === 0 ? (
-                <p className="text-ink/60 text-sm">No announcements right now.</p>
-              ) : (
-                <ul className="space-y-3">
-                  {announcements.map((n) => (
-                    <li key={n._id} className="rounded-2xl pl-4 pr-3 py-3"
-                        style={{ background: 'linear-gradient(90deg, rgba(108,99,255,0.08), transparent)', borderLeft: '4px solid #6C63FF' }}>
-                      <div className="font-bold">{n.title}</div>
-                      <div className="text-sm text-ink/70 mt-0.5">{n.body}</div>
-                      <div className="text-xs text-ink/50 mt-1">{new Date(n.createdAt).toLocaleDateString()}</div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Card>
-          </div>
-
-          <div className="mt-8">
-            <Card title="Progress reports" icon="📈" tone="gold">
-              {reports.length === 0 ? (
-                <p className="text-ink/60 text-sm">Reports will appear here once teachers publish them.</p>
-              ) : (
-                <div className="grid sm:grid-cols-2 gap-4">
-                  {reports.map((r) => (
-                    <div key={r._id} className="rounded-2xl p-5 ring-1 ring-ink/5 bg-white/70 backdrop-blur hover-lift">
-                      <div className="font-display font-extrabold text-lg gradient-text">{r.term}</div>
-                      <p className="text-sm text-ink/70 mt-1">{r.summary}</p>
-                      {r.skills && (
-                        <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs mt-3">
-                          {Object.entries(r.skills).map(([k, v]) => (
-                            <div key={k} className="flex justify-between">
-                              <span className="capitalize text-ink/70">{k}</span>
-                              <span className="text-amber-500 font-bold">{'★'.repeat(v)}<span className="text-ink/20">{'★'.repeat(5 - v)}</span></span>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  ))}
+        <div className="grid gap-6 lg:grid-cols-5">
+          <Panel title={`${user?.childName ? `${user.childName}'s` : 'Attendance'} last ${att.days.slice(0, 7).length || ''} school days`} icon="🗓️" className="lg:col-span-3">
+            {att.total === 0 ? (
+              <Empty>No attendance has been recorded yet. It appears here once the teacher marks the register.</Empty>
+            ) : (
+              <>
+                <div className="flex flex-wrap items-center gap-5">
+                  <Ring pct={att.pct} label="at school" />
+                  <div className="grid flex-1 grid-cols-3 gap-2 min-w-[14rem]">
+                    {['present', 'late', 'absent'].map((s) => (
+                      <div key={s} className={`rounded-2xl border-2 px-3 py-2 text-center ${STATUS[s].tile}`}>
+                        <div className="font-display text-3xl font-extrabold leading-none">{att[s]}</div>
+                        <div className="text-xs font-bold">{STATUS[s].label}</div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
-              )}
-            </Card>
+
+                <ul className="mt-5 grid grid-cols-7 gap-1.5 sm:gap-2">
+                  {att.days.slice(0, 7).reverse().map((d, i) => {
+                    const s = STATUS[d.status] || { label: d.status, face: '❔', tile: 'bg-ink/5 text-ink/70 border-ink/10' };
+                    return (
+                      <motion.li
+                        key={d._id}
+                        className={`rounded-2xl border-2 px-1 py-2 text-center ${s.tile}`}
+                        initial={{ opacity: 0, y: 20, scale: 0.6 }}
+                        whileInView={{ opacity: 1, y: 0, scale: 1 }}
+                        viewport={{ once: true }}
+                        transition={{ type: 'spring', stiffness: 320, damping: 16, delay: 0.3 + i * 0.07 }}
+                        whileHover={{ y: -5, rotate: i % 2 ? 3 : -3 }}
+                        title={`${formatDay(d.date)}: ${s.label}`}
+                      >
+                        <div className="text-[11px] font-bold">{formatDay(d.date, { weekday: 'short' })}</div>
+                        <div className="text-xl sm:text-2xl" aria-hidden="true">{s.face}</div>
+                        <div className="font-display text-sm font-extrabold">{formatDay(d.date, { day: 'numeric' })}</div>
+                        <span className="sr-only">{s.label}</span>
+                      </motion.li>
+                    );
+                  })}
+                </ul>
+                <p className="mt-3 text-sm text-ink/70">
+                  {att.absent === 0
+                    ? `${child} hasn't missed a day in this period.`
+                    : `${child} missed ${att.absent} ${att.absent === 1 ? 'day' : 'days'} and was late ${att.late} ${att.late === 1 ? 'time' : 'times'} in this period.`}
+                </p>
+              </>
+            )}
+          </Panel>
+
+          <Panel title="From the school" icon="📣" className="lg:col-span-2">
+            {news.length === 0 ? (
+              <Empty>No announcements right now.</Empty>
+            ) : (
+              <ul className="space-y-3">
+                {news.map((n, i) => (
+                  <motion.li
+                    key={n._id}
+                    className={`rounded-2xl p-4 ${i === 0 ? 'bg-ink text-white' : 'bg-gold-50 border-2 border-gold/50'}`}
+                    initial={{ opacity: 0, x: 40 }}
+                    whileInView={{ opacity: 1, x: 0 }}
+                    viewport={{ once: true }}
+                    transition={{ type: 'spring', stiffness: 220, damping: 22, delay: i * 0.1 }}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${i === 0 ? 'bg-gold text-ink' : 'bg-white text-ink/70'}`}>
+                        {i === 0 ? 'Newest' : formatDay(n.createdAt)}
+                      </span>
+                      {i === 0 && <span className="text-xs text-white/70">{formatDay(n.createdAt)}</span>}
+                    </div>
+                    <div className="mt-1.5 font-display text-lg font-bold leading-snug">{n.title}</div>
+                    <div className={`mt-0.5 text-sm ${i === 0 ? 'text-white/80' : 'text-ink/70'}`}>{n.body}</div>
+                  </motion.li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+        </div>
+
+        <Panel
+          title={latest ? `Progress report, ${latest.term}` : 'Progress reports'}
+          icon="📈"
+          action={best && <span className="chip hidden sm:inline-flex">Strongest: {best[0]}</span>}
+        >
+          {!latest ? (
+            <Empty>Reports appear here once {user?.childName ? `${user.childName}'s` : 'the'} teacher publishes them.</Empty>
+          ) : (
+            <div className="grid gap-6 md:grid-cols-2">
+              <div>
+                <blockquote className="rounded-3xl bg-gold-50 border-2 border-gold/50 p-5 font-display text-lg font-semibold leading-snug text-ink">
+                  “{latest.summary}”
+                  <footer className="mt-2 font-sans text-sm font-semibold text-ink/70">Teacher's note, {latest.term}</footer>
+                </blockquote>
+                {reports.length > 1 && (
+                  <div className="mt-4">
+                    <div className="mb-2 text-sm font-bold text-ink/70">Earlier reports</div>
+                    <ul className="space-y-2">
+                      {reports.slice(0, -1).reverse().map((r) => (
+                        <li key={r._id} className="rounded-2xl border-2 border-ink/10 px-4 py-3">
+                          <div className="font-display font-bold">{r.term}</div>
+                          <div className="text-sm text-ink/70">{r.summary}</div>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+              <div className="space-y-3.5">
+                {skills.map(([k, v], i) => {
+                  const before = previous?.skills?.[k];
+                  const change = before == null ? null : v - before;
+                  return (
+                    <Bar
+                      key={k}
+                      label={k}
+                      value={v}
+                      delay={i * 0.08}
+                      right={
+                        <>
+                          {v}/5
+                          {change > 0 && <span className="ml-1.5 text-emerald-700">▲ up {change}</span>}
+                          {change < 0 && <span className="ml-1.5 text-red-700">▼ down {-change}</span>}
+                        </>
+                      }
+                    />
+                  );
+                })}
+                {previous && <p className="text-xs text-ink/70">Arrows compare with {previous.term}.</p>}
+              </div>
+            </div>
+          )}
+        </Panel>
+
+        <Panel title="Need to reach the school?" icon="👋">
+          <div className="flex flex-wrap items-center gap-4">
+            <div className="flex items-center gap-3 mr-auto">
+              <span className="grid h-12 w-12 flex-shrink-0 place-items-center rounded-2xl bg-ink font-display font-extrabold text-gold" aria-hidden="true">
+                {initials(user?.name)}
+              </span>
+              <p className="text-sm text-ink/70 max-w-md">
+                Tell us if {child} will be away, or ask anything about the day. Mention {user?.childName ? `${user.childName}'s` : "your child's"} name
+                {att.classroom ? ` and ${att.classroom}` : ''} so we can help quickly.
+              </p>
+            </div>
+            <a href={`tel:+91${PHONES[0]}`} className="btn-primary"><PhoneIcon className="h-5 w-5" /> Call {PHONES[0]}</a>
+            <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="btn text-ink" style={{ background: '#25D366', '--edge': '#128C4B' }}>
+              <WhatsAppIcon className="h-5 w-5" /> WhatsApp
+            </a>
           </div>
-
-          {err && <p className="text-sm text-red-600 mt-4">{err}</p>}
-        </div>
-      </section>
-    </>
-  );
-}
-
-function Header({ user, subtitle }) {
-  return (
-    <div className="flex items-end justify-between flex-wrap gap-4">
-      <div>
-        <span className="chip">Welcome</span>
-        <h1 className="heading text-3xl mt-2">
-          Hi <span className="gradient-text">{user?.name?.split(' ')[0]}</span> 👋
-        </h1>
-        <p className="text-ink/70 mt-1">{subtitle}</p>
+        </Panel>
       </div>
-    </div>
+    </section>
   );
-}
-
-function Stat({ label, value, hint, icon, gradient }) {
-  return (
-    <div className="premium-card hover-lift">
-      <div className="flex items-center gap-3">
-        <div className="w-14 h-14 rounded-2xl grid place-items-center text-2xl text-white flex-shrink-0"
-             style={{ background: gradient, boxShadow: '0 18px 40px -16px rgba(31,42,68,0.35)' }}>
-          {icon}
-        </div>
-        <div>
-          <div className="text-sm text-ink/60 font-semibold">{label}</div>
-          <div className="text-2xl font-display font-extrabold">{value}</div>
-          <div className="text-xs text-ink/50">{hint}</div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-const CARD_TONE = {
-  brand: { bg: 'bg-brand/10', text: 'text-brand', ring: 'ring-brand/30' },
-  indigo: { bg: 'bg-indigo2/10', text: 'text-indigo2-600', ring: 'ring-indigo2/30' },
-  gold: { bg: 'bg-gold/15', text: 'text-amber-600', ring: 'ring-gold/40' },
-  teal: { bg: 'bg-teal/10', text: 'text-teal-600', ring: 'ring-teal/30' },
-};
-
-function Card({ title, icon, tone = 'brand', children }) {
-  const t = CARD_TONE[tone];
-  return (
-    <div className="premium-card">
-      <div className="flex items-center gap-3 mb-3">
-        <span className={`w-10 h-10 rounded-2xl grid place-items-center text-lg ring-2 ${t.bg} ${t.ring}`}>{icon}</span>
-        <h2 className="heading text-lg">{title}</h2>
-      </div>
-      {children}
-    </div>
-  );
-}
-
-function StatusPill({ status }) {
-  const map = {
-    present: { bg: 'bg-emerald-100', text: 'text-emerald-700', label: 'Present' },
-    absent: { bg: 'bg-red-100', text: 'text-red-700', label: 'Absent' },
-    late: { bg: 'bg-amber-100', text: 'text-amber-700', label: 'Late' },
-  };
-  const s = map[status] || { bg: 'bg-ink/5', text: 'text-ink/60', label: status };
-  return <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${s.bg} ${s.text}`}>{s.label}</span>;
 }

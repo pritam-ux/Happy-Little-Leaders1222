@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react';
-import { BRANCHES, PHONES } from '../config.js';
+import { BRANCHES, PHONES, WHATSAPP_URL } from '../config.js';
 
 export default function FloatingActions() {
   const [open, setOpen] = useState(false);
   const phone = PHONES[0];
-  const waMsg = encodeURIComponent("Hello! I'd like to know more about Happy Little Leaders preschool.");
 
   useEffect(() => {
     if (!open) return;
@@ -26,7 +25,7 @@ export default function FloatingActions() {
     },
     {
       label: 'WhatsApp',
-      href: `https://wa.me/91${phone}?text=${waMsg}`,
+      href: WHATSAPP_URL,
       target: '_blank',
       bg: 'bg-green-500 hover:bg-green-600',
       icon: (
@@ -40,7 +39,7 @@ export default function FloatingActions() {
       label: 'Get Directions',
       href: BRANCHES[0].directions,
       target: '_blank',
-      bg: 'bg-sky-500 hover:bg-sky-600',
+      bg: 'bg-brand hover:bg-brand-600',
       icon: (
         <svg viewBox="0 0 24 24" className="w-5 h-5" fill="currentColor" aria-hidden="true">
           <path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6a2.5 2.5 0 0 1 0 5.5z"/>
@@ -50,12 +49,13 @@ export default function FloatingActions() {
   ];
 
   return (
-    <div className="fixed bottom-5 right-5 z-40 flex flex-col items-end gap-3">
+    <div className="fixed inset-bottom-safe right-4 sm:right-5 z-40 flex flex-col items-end gap-3">
       <div
         className={`flex flex-col items-end gap-2 transition-all duration-300 ${
           open ? 'opacity-100 translate-y-0 pointer-events-auto' : 'opacity-0 translate-y-2 pointer-events-none'
         }`}
         aria-hidden={!open}
+        inert={open ? undefined : ''}
       >
         {actions.map((a, idx) => (
           <a

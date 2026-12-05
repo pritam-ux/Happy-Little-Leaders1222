@@ -1,73 +1,95 @@
-const U = (id, w = 1200) =>
-  `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=${w}&q=80`;
+// The school's own photos, served from /public/photos.
+const P = (n) => `/photos/hll-${String(n).padStart(2, '0')}.jpg`;
 
 export const HERO_SLIDES = [
-  { src: U('1503676260728-1c00da094a0b'), caption: 'Curious little learners' },
-  { src: U('1587654780291-39c9404d746b'), caption: 'Hands-on discovery' },
-  { src: U('1543109740-4bdb38fda756'), caption: 'Storytelling circles' },
-  { src: U('1488521787991-ed7bbaae773c'), caption: 'Arts & crafts' },
-  { src: U('1597211833712-5e41faa202f3'), caption: 'Music & movement' },
+  { src: P(20), caption: 'Celebrating together' },
+  { src: P(1), caption: 'Rainy Day fun in the garden' },
+  { src: P(13), caption: 'Little heroes in costume' },
+  { src: P(7), caption: 'Flags, smiles and friends' },
+  { src: P(23), caption: 'One big happy family' },
 ];
 
 export const PROGRAM_IMAGES = {
-  Playgroup: U('1587653263995-422546a7a569', 900),
-  Nursery: U('1576267423445-b2e0074d68a4', 900),
-  LKG: U('1517502884422-41eaead166d4', 900),
-  UKG: U('1503676260728-1c00da094a0b', 900),
+  Playgroup: P(6),
+  Nursery: P(3),
+  LKG: P(16),
+  UKG: P(5),
 };
+
+// Stock photos (Pexels / Unsplash, free licences, see public/photos/activities/CREDITS.md)
+// for activities the school's own photo set doesn't show. Swap in real ones when available.
+const A = (n) => `/photos/activities/${n}.jpg`;
 
 export const ACTIVITY_IMAGES = {
-  story: U('1543109740-4bdb38fda756', 700),
-  art: U('1488521787991-ed7bbaae773c', 700),
-  music: U('1597211833712-5e41faa202f3', 700),
-  outdoor: U('1571210862729-78a52d3779a2', 700),
-  rhymes: U('1607013251379-e6eecfffe234', 700),
-  sensory: U('1587654780291-39c9404d746b', 700),
-  festival: U('1604881988758-f76ad2f7aac1', 700),
-  speaking: U('1588072432836-e10032774350', 700),
+  story: A('stories'),
+  art: A('art'),
+  music: A('create'),
+  outdoor: A('outdoor'),
+  rhymes: A('hello'),
+  sensory: A('discover'),
+  festival: A('celebrate'),
+  speaking: P(14),
 };
+
+const RAINY = 'Rainy Day';
+const FLAG = 'Flag Day';
+const TEAM = 'Our Teachers';
 
 export const GALLERY_PHOTOS = [
-  { id: 1, src: U('1503676260728-1c00da094a0b', 900), category: 'Classroom Activities', label: 'Morning Circle' },
-  { id: 2, src: U('1543109740-4bdb38fda756', 900), category: 'Story Reading', label: 'Story Hour' },
-  { id: 3, src: U('1488521787991-ed7bbaae773c', 900), category: 'Art & Craft', label: 'Paint Day' },
-  { id: 4, src: U('1571210862729-78a52d3779a2', 900), category: 'Sports Day', label: 'Mini Marathon' },
-  { id: 5, src: U('1604881988758-f76ad2f7aac1', 900), category: 'Festivals', label: 'Diwali Celebration' },
-  { id: 6, src: U('1597211833712-5e41faa202f3', 900), category: 'Classroom Activities', label: 'Music Class' },
-  { id: 7, src: U('1587653263995-422546a7a569', 900), category: 'Classroom Activities', label: 'Reading Corner' },
-  { id: 8, src: U('1607013251379-e6eecfffe234', 900), category: 'Field Trips', label: 'Nature Walk' },
-  { id: 9, src: U('1517502884422-41eaead166d4', 900), category: 'Annual Day', label: 'Stage Performance' },
-  { id: 10, src: U('1576267423445-b2e0074d68a4', 900), category: 'Art & Craft', label: 'Clay Modelling' },
-  { id: 11, src: U('1588072432836-e10032774350', 900), category: 'Story Reading', label: 'Library Time' },
-  { id: 12, src: U('1587654780291-39c9404d746b', 900), category: 'Classroom Activities', label: 'Sensory Play' },
+  { id: 1, src: P(1), category: RAINY, label: 'Rainy Day in the garden' },
+  { id: 20, src: P(20), category: FLAG, label: 'Everyone with their flags' },
+  { id: 17, src: P(17), category: FLAG, label: 'A badge for the day', tall: true },
+  { id: 13, src: P(13), category: FLAG, label: 'Our little officer gets a flag' },
+  { id: 2, src: P(2), category: RAINY, label: 'Umbrellas and balloons' },
+  { id: 22, src: P(22), category: TEAM, label: 'The team behind the smiles', tall: true },
+  { id: 7, src: P(7), category: FLAG, label: 'Waving the tricolour' },
+  { id: 4, src: P(4), category: FLAG, label: 'Flags up high' },
+  { id: 3, src: P(3), category: RAINY, label: 'Raincoats on' },
+  { id: 21, src: P(21), category: FLAG, label: 'Dressed in white and green', tall: true },
+  { id: 14, src: P(14), category: FLAG, label: 'Ready for the parade' },
+  { id: 10, src: P(10), category: FLAG, label: 'Marching in' },
+  { id: 6, src: P(6), category: RAINY, label: 'Friends in the rain garden' },
+  { id: 18, src: P(18), category: FLAG, label: 'A treat for everyone', tall: true },
+  { id: 5, src: P(5), category: FLAG, label: 'All lined up' },
+  { id: 16, src: P(16), category: FLAG, label: 'One flag each' },
+  { id: 23, src: P(23), category: FLAG, label: 'A group photo to remember' },
+  { id: 24, src: P(24), category: TEAM, label: 'Our teachers under the flag', tall: true },
+  { id: 9, src: P(9), category: FLAG, label: 'Cheering together' },
+  { id: 15, src: P(15), category: FLAG, label: 'Smiles all round' },
+  { id: 11, src: P(11), category: FLAG, label: 'Here comes the line' },
+  { id: 19, src: P(19), category: FLAG, label: 'Pinned with pride', tall: true },
+  { id: 8, src: P(8), category: FLAG, label: 'Getting everyone ready' },
+  { id: 12, src: P(12), category: FLAG, label: 'Under the bunting' },
 ];
 
-export const GALLERY_CATEGORIES = [
-  'All',
-  'Classroom Activities',
-  'Story Reading',
-  'Art & Craft',
-  'Sports Day',
-  'Festivals',
-  'Field Trips',
-  'Annual Day',
-];
+export const GALLERY_CATEGORIES = ['All', RAINY, FLAG, TEAM];
 
 export const SAFETY_IMAGES = {
-  cctv: U('1557597774-9d273605dfa9', 700),
-  sanitize: U('1584036561566-baf8f5f1b144', 700),
-  caregivers: U('1503676260728-1c00da094a0b', 700),
-  entry: U('1568667256549-094345857637', 700),
-  snacks: U('1490818387583-1baba5e638af', 700),
-  emergency: U('1576765608535-5f04d1e3f289', 700),
+  cctv: P(10),
+  sanitize: P(6),
+  caregivers: P(24),
+  entry: P(11),
+  snacks: P(23),
+  emergency: P(12),
 };
 
-export const DAYCARE_IMAGES = [
-  U('1587653263995-422546a7a569', 1000),
-  U('1587654780291-39c9404d746b', 1000),
-];
+export const DAYCARE_IMAGES = [P(7), P(15)];
 
 export const FOUNDER_IMAGE = '/founder.jpg';
 
-export const TOUR_THUMB = U('1503676260728-1c00da094a0b', 1400);
-export const TOUR_VIDEO_ID = 'gEK0HlXkoXI';
+// The campus tour is a vertical (9:16) YouTube Short; the poster is its own cover frame
+export const TOUR_THUMB = '/photos/tour-poster.jpg';
+export const TOUR_VIDEO_ID = 'frLRbonmq6Q';
+
+// About page: the hero collage and the "a day at HLL" moments.
+export const ABOUT_IMAGES = {
+  collage: [P(1), P(22), P(20)],
+  day: {
+    hello: A('hello'),
+    discover: A('discover'),
+    stories: A('stories'),
+    outdoor: A('outdoor'),
+    create: A('create'),
+    celebrate: A('celebrate'),
+  },
+};

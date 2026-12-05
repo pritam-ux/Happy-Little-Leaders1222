@@ -1,14 +1,15 @@
 import { Link } from 'react-router-dom';
 import { useState } from 'react';
 import { api } from '../api.js';
-import { BRANCHES, PHONES } from '../config.js';
+import { BRANCHES, PHONES, WHATSAPP_URL } from '../config.js';
 import LogoLightbox from './LogoLightbox.jsx';
+import { PhoneIcon } from './BrandIcons.jsx';
 
 const SOCIALS = [
   { label: 'Instagram', href: 'https://instagram.com', icon: InstaIcon },
   { label: 'Facebook', href: 'https://facebook.com', icon: FbIcon },
   { label: 'YouTube', href: 'https://youtube.com', icon: YtIcon },
-  { label: 'WhatsApp', href: `https://wa.me/91${PHONES[0]}`, icon: WaIcon },
+  { label: 'WhatsApp', href: WHATSAPP_URL, icon: WaIcon },
 ];
 
 const HOURS = [
@@ -36,16 +37,16 @@ export default function Footer() {
 
   return (
     <footer className="mt-16 text-white relative overflow-hidden"
-            style={{ background: 'linear-gradient(160deg, #1F2A44 0%, #2A3558 60%, #1F2A44 100%)' }}>
+            style={{ background: 'linear-gradient(160deg, #0F2D4A 0%, #17406A 60%, #0F2D4A 100%)' }}>
       <div
         aria-hidden="true"
         className="h-1 w-full"
-        style={{ background: 'linear-gradient(90deg, #FF6B6B 0%, #FF9F68 25%, #FFD93D 50%, #4ECDC4 75%, #6C63FF 100%)' }}
+        style={{ background: 'linear-gradient(90deg, #FF6A00 0%, #FFC21A 100%)' }}
       />
       <div aria-hidden="true" className="pointer-events-none absolute -top-32 -left-32 w-80 h-80 rounded-full bg-brand/15 blur-3xl" />
       <div aria-hidden="true" className="pointer-events-none absolute -bottom-32 -right-32 w-96 h-96 rounded-full bg-indigo2/20 blur-3xl" />
 
-      <div className="section py-12 grid md:grid-cols-12 gap-8 relative">
+      <div className="section py-10 sm:py-12 grid sm:grid-cols-2 md:grid-cols-12 gap-8 relative">
         <div className="md:col-span-4">
           <div className="flex items-center gap-2 mb-3">
             <button
@@ -86,19 +87,19 @@ export default function Footer() {
         </div>
 
         <div className="md:col-span-2">
-          <h4 className="font-display font-bold mb-3">Quick Links</h4>
-          <ul className="space-y-2 text-sm text-white/80">
-            <li><Link to="/about" className="hover:text-gold">About</Link></li>
-            <li><Link to="/programs" className="hover:text-gold">Programs</Link></li>
-            <li><Link to="/admissions" className="hover:text-gold">Admissions</Link></li>
-            <li><Link to="/gallery" className="hover:text-gold">Gallery</Link></li>
-            <li><Link to="/contact" className="hover:text-gold">Contact</Link></li>
-            <li><Link to="/login" className="hover:text-gold">Parent Login</Link></li>
+          <h2 className="font-display font-bold mb-3">Quick Links</h2>
+          <ul className="text-sm text-white/80">
+            <li><Link to="/about" className="inline-block py-1.5 hover:text-gold">About</Link></li>
+            <li><Link to="/programs" className="inline-block py-1.5 hover:text-gold">Programs</Link></li>
+            <li><Link to="/admissions" className="inline-block py-1.5 hover:text-gold">Admissions</Link></li>
+            <li><Link to="/gallery" className="inline-block py-1.5 hover:text-gold">Gallery</Link></li>
+            <li><Link to="/contact" className="inline-block py-1.5 hover:text-gold">Contact</Link></li>
+            <li><Link to="/login" className="inline-block py-1.5 hover:text-gold">Parent Login</Link></li>
           </ul>
         </div>
 
         <div className="md:col-span-3">
-          <h4 className="font-display font-bold mb-3">Our Campuses</h4>
+          <h2 className="font-display font-bold mb-3">Our Campuses</h2>
           <ul className="space-y-4 text-sm text-white/80">
             {BRANCHES.map((b) => (
               <li key={b.name}>
@@ -108,7 +109,7 @@ export default function Footer() {
                   href={b.directions}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-block mt-1 text-xs text-gold hover:text-orange-200"
+                  className="inline-block py-1.5 text-sm text-gold hover:text-orange-200"
                 >
                   Open in Google Maps →
                 </a>
@@ -119,13 +120,13 @@ export default function Footer() {
           <div className="mt-4 pt-4 border-t border-white/10 text-sm">
             <div className="font-semibold text-white mb-1">Phone</div>
             {PHONES.map((p) => (
-              <a key={p} href={`tel:+91${p}`} className="block text-white/80 hover:text-gold">📞 {p}</a>
+              <a key={p} href={`tel:+91${p}`} className="flex items-center gap-2 py-1.5 text-white/80 hover:text-gold"><PhoneIcon className="h-4 w-4 text-gold" /> {p}</a>
             ))}
           </div>
         </div>
 
         <div className="md:col-span-3">
-          <h4 className="font-display font-bold mb-3">Working Hours</h4>
+          <h2 className="font-display font-bold mb-3">Working Hours</h2>
           <ul className="space-y-1.5 text-sm text-white/80">
             {HOURS.map((h) => (
               <li key={h.day} className="flex justify-between gap-3">
@@ -135,7 +136,7 @@ export default function Footer() {
             ))}
           </ul>
 
-          <h4 className="font-display font-bold mt-6 mb-2">Newsletter</h4>
+          <h2 className="font-display font-bold mt-6 mb-2">Newsletter</h2>
           <p className="text-xs text-white/70 mb-2">Updates on events, admissions and parenting tips.</p>
           <form onSubmit={subscribe} className="flex gap-2">
             <input
@@ -149,7 +150,7 @@ export default function Footer() {
             />
             <button
               className="rounded-full px-4 py-2 font-bold text-sm text-white hover:scale-105 transition"
-              style={{ background: 'linear-gradient(135deg, #FF6B6B 0%, #FF9F68 100%)', boxShadow: '0 10px 24px -10px rgba(255,107,107,0.55)' }}
+              style={{ background: 'linear-gradient(135deg, #FF6A00 0%, #FF8F1F 100%)', boxShadow: '0 10px 24px -10px rgba(255, 106, 0,0.55)' }}
             >Join</button>
           </form>
           {status && (
@@ -159,7 +160,8 @@ export default function Footer() {
       </div>
 
       <div className="border-t border-white/10">
-        <div className="section py-4 text-xs text-white/50 flex flex-col md:flex-row gap-2 md:items-center md:justify-between">
+        {/* Extra bottom room so the floating call/WhatsApp button doesn't cover this */}
+        <div className="section py-4 pb-24 md:pb-4 text-xs text-white/50 flex flex-col md:flex-row gap-2 md:items-center md:justify-between">
           <span>© {new Date().getFullYear()} Happy Little Leaders. All rights reserved.</span>
           <span>Designed with love for little learners.</span>
         </div>

@@ -158,12 +158,10 @@ export default function SlotBooking() {
           phone: booking.phone,
           preferredDate: booking.date,
           branch: booking.campus,
-          campus: booking.campus,
-          notes: `Slot ${display12h(booking.time)}${booking.childName ? ` · child: ${booking.childName}` : ''}`,
-          slotTime: booking.time,
-          source: 'slot-booking',
+          preferredTime: display12h(booking.time),
+          notes: `Slot ${display12h(booking.time)}`,
         },
-      }).catch(() => {});
+      });
       const next = [booking, ...bookings];
       setBookings(next);
       saveBookings(next);
@@ -184,7 +182,7 @@ export default function SlotBooking() {
 
   return (
     <div className="grid lg:grid-cols-5 gap-6">
-      <div className="lg:col-span-3 premium-card">
+      <div className="lg:col-span-3 premium-card min-w-0">
         <div className="flex items-center gap-2 mb-4">
           <Sparkle size={14} className="text-brand" />
           <h3 className="heading text-xl">Pick a campus visit slot</h3>
@@ -199,7 +197,7 @@ export default function SlotBooking() {
               className={`px-3 py-1.5 rounded-full text-xs font-bold transition ${
                 activeCampus === c ? 'text-white' : 'bg-white border border-ink/10 text-ink/70 hover:border-brand/40'
               }`}
-              style={activeCampus === c ? { background: 'linear-gradient(135deg, #FF6B6B 0%, #FF9F68 100%)', boxShadow: '0 12px 24px -10px rgba(255,107,107,0.5)' } : undefined}
+              style={activeCampus === c ? { background: 'linear-gradient(135deg, #FF6A00 0%, #FF8F1F 100%)', boxShadow: '0 12px 24px -10px rgba(255, 106, 0,0.5)' } : undefined}
             >
               📍 {c}
             </button>
@@ -217,7 +215,7 @@ export default function SlotBooking() {
                 className={`px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider transition ${
                   active ? 'text-white' : 'bg-white border border-ink/10 text-ink/70 hover:border-indigo2/40'
                 }`}
-                style={active ? { background: 'linear-gradient(135deg, #6C63FF 0%, #4ECDC4 100%)', boxShadow: '0 10px 20px -8px rgba(108,99,255,0.5)' } : undefined}
+                style={active ? { background: 'linear-gradient(135deg, #F25C00 0%, #FFB000 100%)', boxShadow: '0 10px 20px -8px rgba(242, 92, 0,0.5)' } : undefined}
               >
                 {m.label}{m.year !== new Date().getFullYear() ? ` '${String(m.year).slice(-2)}` : ''}
               </button>
@@ -225,7 +223,7 @@ export default function SlotBooking() {
           })}
         </div>
 
-        <div ref={dayStripRef} className="flex gap-2 overflow-x-auto pb-2 -mx-1 px-1 scroll-smooth">
+        <div ref={dayStripRef} className="flex gap-2 overflow-x-auto pb-2 -mx-1 px-1 scroll-smooth snap-strip no-scrollbar">
           {days.map((d) => {
             const k = fmtDateKey(d);
             const active = k === activeDay;
@@ -235,20 +233,20 @@ export default function SlotBooking() {
                 type="button"
                 data-active={active ? 'true' : 'false'}
                 onClick={() => setActiveDay(k)}
-                className={`flex-shrink-0 w-16 rounded-2xl p-2 text-center transition ${
-                  active ? 'text-white' : 'bg-white border border-ink/10 text-ink/70 hover:border-teal/40'
+                className={`flex-shrink-0 w-14 xs:w-16 rounded-2xl p-2 text-center transition ${
+                  active ? 'text-ink' : 'bg-white border border-ink/10 text-ink/80 hover:border-teal/40'
                 }`}
-                style={active ? { background: 'linear-gradient(135deg, #4ECDC4 0%, #6C63FF 100%)', boxShadow: '0 12px 24px -10px rgba(78,205,196,0.5)' } : undefined}
+                style={active ? { background: 'linear-gradient(135deg, #FFB000 0%, #F25C00 100%)', boxShadow: '0 12px 24px -10px rgba(255, 176, 0,0.5)' } : undefined}
               >
-                <div className="text-[10px] font-bold uppercase opacity-90">{dayLabel(d)}</div>
+                <div className="text-[10px] font-bold uppercase">{dayLabel(d)}</div>
                 <div className="text-lg font-display font-extrabold leading-tight">{d.getDate()}</div>
-                <div className="text-[10px] opacity-80">{dateLabel(d).split(' ')[1]}</div>
+                <div className="text-[10px]">{dateLabel(d).split(' ')[1]}</div>
               </button>
             );
           })}
         </div>
 
-        <div className="mt-5 grid grid-cols-3 sm:grid-cols-4 gap-2">
+        <div className="mt-5 grid grid-cols-2 xs:grid-cols-3 sm:grid-cols-4 gap-2">
           {TIMES.map((t) => {
             const taken = isTaken(activeDay, t, activeCampus);
             const past = isPast(activeDay, t);
@@ -260,14 +258,14 @@ export default function SlotBooking() {
                 type="button"
                 disabled={disabled}
                 onClick={() => setPickedSlot({ date: activeDay, time: t })}
-                className={`rounded-2xl p-3 text-center text-sm font-bold transition border ${
+                className={`rounded-2xl p-2.5 sm:p-3 text-center text-xs xs:text-sm font-bold transition border ${
                   disabled
                     ? 'bg-ink/5 border-ink/5 text-ink/30 cursor-not-allowed line-through'
                     : picked
                       ? 'text-white border-transparent'
                       : 'bg-white border-ink/10 text-ink hover:border-brand/40 hover:-translate-y-0.5'
                 }`}
-                style={picked ? { background: 'linear-gradient(135deg, #FF6B6B 0%, #FFD93D 100%)', boxShadow: '0 14px 28px -10px rgba(255,107,107,0.55)' } : undefined}
+                style={picked ? { background: 'linear-gradient(135deg, #FF6A00 0%, #FFC21A 100%)', boxShadow: '0 14px 28px -10px rgba(255, 106, 0,0.55)' } : undefined}
               >
                 {display12h(t)}
                 {taken && <div className="text-[9px] mt-0.5 text-red-500 not-italic">Booked</div>}
@@ -277,14 +275,14 @@ export default function SlotBooking() {
           })}
         </div>
 
-        <div className="mt-3 flex items-center gap-4 text-xs text-ink/60">
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-ink/70">
           <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-md bg-white border border-ink/15" /> Available</span>
-          <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-md" style={{ background: 'linear-gradient(135deg, #FF6B6B 0%, #FFD93D 100%)' }} /> Selected</span>
+          <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-md" style={{ background: 'linear-gradient(135deg, #FF6A00 0%, #FFC21A 100%)' }} /> Selected</span>
           <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-md bg-ink/10" /> Unavailable</span>
         </div>
       </div>
 
-      <div className="lg:col-span-2 premium-card">
+      <div className="lg:col-span-2 premium-card min-w-0">
         {success ? (
           <SuccessPanel booking={success} onReset={reset} />
         ) : (
@@ -306,28 +304,28 @@ export default function SlotBooking() {
                   </div>
                 </div>
               ) : (
-                <div className="text-ink/60">Pick a date and time on the left to start.</div>
+                <div className="text-ink/70">Pick a date and time on the left to start.</div>
               )}
             </div>
 
             <div>
-              <label className="label">Parent's name</label>
-              <input className="input" value={form.parentName} onChange={(e) => setForm({ ...form, parentName: e.target.value })} placeholder="e.g. Priya Sharma" />
+              <label className="label" htmlFor="slot-parent">Parent's name</label>
+              <input id="slot-parent" className="input" value={form.parentName} onChange={(e) => setForm({ ...form, parentName: e.target.value })} placeholder="e.g. Priya Sharma" />
             </div>
             <div>
-              <label className="label">Child's name</label>
-              <input className="input" value={form.childName} onChange={(e) => setForm({ ...form, childName: e.target.value })} placeholder="e.g. Aarav" />
+              <label className="label" htmlFor="slot-child">Child's name</label>
+              <input id="slot-child" className="input" value={form.childName} onChange={(e) => setForm({ ...form, childName: e.target.value })} placeholder="e.g. Aarav" />
             </div>
             <div>
-              <label className="label">Phone</label>
-              <input className="input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="10-digit mobile" inputMode="tel" />
+              <label className="label" htmlFor="slot-phone">Phone</label>
+              <input id="slot-phone" className="input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="10-digit mobile" inputMode="tel" />
             </div>
 
             <button disabled={submitting || !pickedSlot} className="btn-primary w-full">
               {submitting ? 'Booking…' : '🎉 Book this slot'}
             </button>
             {error && <p className="text-sm text-red-600">{error}</p>}
-            <p className="text-[11px] text-ink/50">After booking you'll get an "Add to Google Calendar" button so the visit lands directly in your calendar.</p>
+            <p className="text-[11px] text-ink/70">After booking you'll get an "Add to Google Calendar" button so the visit lands directly in your calendar.</p>
           </form>
         )}
       </div>
@@ -341,13 +339,13 @@ function SuccessPanel({ booking, onReset }) {
   return (
     <div className="text-center">
       <div className="w-16 h-16 mx-auto rounded-full grid place-items-center text-white text-3xl mb-3"
-           style={{ background: 'linear-gradient(135deg, #8BC34A 0%, #4ECDC4 100%)', boxShadow: '0 18px 40px -16px rgba(139,195,74,0.55)' }}>
+           style={{ background: 'linear-gradient(135deg, #FFD23F 0%, #FFB000 100%)', boxShadow: '0 18px 40px -16px rgba(255, 210, 63,0.55)' }}>
         ✓
       </div>
       <h3 className="heading text-xl">Slot booked!</h3>
       <p className="text-ink/70 text-sm mt-1">We'll be expecting you on</p>
       <div className="mt-3 rounded-2xl p-4 text-white"
-           style={{ background: 'linear-gradient(135deg, #FF6B6B 0%, #FFD93D 100%)' }}>
+           style={{ background: 'linear-gradient(135deg, #FF6A00 0%, #FFC21A 100%)' }}>
         <div className="text-sm opacity-90">{dateStr}</div>
         <div className="font-display font-extrabold text-2xl mt-1">{display12h(booking.time)}</div>
         <div className="text-xs opacity-90 mt-1">📍 {booking.campus} campus</div>
@@ -358,7 +356,7 @@ function SuccessPanel({ booking, onReset }) {
         target="_blank"
         rel="noreferrer"
         className="mt-4 inline-flex items-center justify-center gap-2 w-full rounded-full px-5 py-3 font-bold text-white"
-        style={{ background: 'linear-gradient(135deg, #4ECDC4 0%, #6C63FF 100%)', boxShadow: '0 18px 40px -16px rgba(78,205,196,0.55)' }}
+        style={{ background: 'linear-gradient(135deg, #FFB000 0%, #F25C00 100%)', boxShadow: '0 18px 40px -16px rgba(255, 176, 0,0.55)' }}
       >
         📅 Add to Google Calendar
       </a>
@@ -366,7 +364,7 @@ function SuccessPanel({ booking, onReset }) {
       <button
         type="button"
         onClick={onReset}
-        className="mt-3 text-xs font-bold text-ink/60 hover:text-brand transition"
+        className="mt-3 text-xs font-bold text-ink/70 hover:text-brand transition"
       >
         Book another slot
       </button>

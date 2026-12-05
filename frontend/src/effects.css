@@ -1,0 +1,376 @@
+/* =====================================================================
+   Site-wide hover + scroll effects
+   ---------------------------------------------------------------------
+   Hover effects use the individual `scale` / `translate` / `rotate`
+   properties wherever an element may already carry a `transform`
+   (Tailwind -translate-*, Motion inline transforms, the spatial tilt),
+   so the effects compose instead of overwriting each other.
+   Opt an element (and its children) out with data-no-fx.
+   ===================================================================== */
+
+/* Each element picks its own entrance; don't let children inherit it */
+@property --fx-reveal { syntax: '*'; inherits: false; }
+
+:root {
+  --fx-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --fx-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --fx-spring: linear(0, 0.009, 0.035 2.1%, 0.141, 0.281 6.7%, 0.723 12.9%, 0.938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, 0.991, 0.977 51%, 0.974 53.8%, 0.975 57.1%, 0.997 69.8%, 1.003 76.9%, 1.004 83.8%, 1);
+  }
+}
+
+/* ---------------------------------------------------------------------
+   1. BUTTONS: each variant gets its own personality
+   --------------------------------------------------------------------- */
+
+:is(.btn, .btn-primary, .btn-secondary, .btn-cool, .btn-ghost) {
+  position: relative;
+  isolation: isolate;
+  transition:
+    translate 420ms var(--fx-spring),
+    box-shadow 420ms var(--fx-spring),
+    background-color 200ms ease,
+    color 200ms ease;
+}
+:is(.btn, .btn-primary, .btn-secondary, .btn-cool, .btn-ghost) > svg,
+:is(.btn, .btn-primary, .btn-secondary, .btn-cool, .btn-ghost) > .btn-icon {
+  transition: translate 420ms var(--fx-spring), rotate 420ms var(--fx-spring);
+}
+/* Press: the key sinks onto its edge */
+:is(.btn, .btn-primary, .btn-secondary, .btn-cool, .btn-ghost):not(.btn-ghost):active {
+  translate: 0 4px;
+  box-shadow: 0 1px 0 var(--edge), 0 6px 12px -8px rgba(15, 45, 74, 0.4);
+  transition-duration: 80ms;
+}
+
+@media (hover: hover) {
+  /* Hover: the key rises off its edge */
+  :is(.btn, .btn-primary, .btn-secondary, .btn-cool, .btn-ghost):not(.btn-ghost):hover {
+    translate: 0 -3px;
+    box-shadow: 0 8px 0 var(--edge), 0 22px 30px -14px rgba(15, 45, 74, 0.45);
+  }
+  :is(.btn, .btn-primary, .btn-secondary, .btn-cool, .btn-ghost):hover > svg:last-child,
+  :is(.btn, .btn-primary, .btn-secondary, .btn-cool, .btn-ghost):hover > .btn-icon { translate: 4px 0; }
+
+  /* PRIMARY: a band of sunlight sweeps across */
+  .btn-primary, .btn-cool { overflow: hidden; }
+  .btn-primary::after,
+  .btn-cool::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.6) 50%, transparent 70%);
+    translate: -120% 0;
+    transition: translate 0s;
+  }
+  .btn-primary:hover::after,
+  .btn-cool:hover::after {
+    translate: 120% 0;
+    transition: translate 700ms var(--fx-ease);
+  }
+  /* COOL (sunbeam): also tips like a toy block */
+  .btn-cool:hover { rotate: -2deg; }
+
+  /* SECONDARY: fills with sunbeam from the bottom */
+  .btn-secondary { overflow: hidden; }
+  .btn-secondary::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: #FFC21A;
+    transform: translateY(101%);
+    transition: transform 420ms var(--fx-ease);
+  }
+  .btn-secondary:hover::before { transform: translateY(0); }
+
+  /* GHOST: tangerine underline drawn from the centre */
+  .btn-ghost::after {
+    content: '';
+    position: absolute;
+    left: 22%;
+    right: 22%;
+    bottom: 0.3rem;
+    height: 3px;
+    border-radius: 3px;
+    pointer-events: none;
+    background: #FF6A00;
+    transform: scaleX(0);
+    transition: transform 350ms var(--fx-ease);
+  }
+  .btn-ghost:hover::after { transform: scaleX(1); }
+  .btn-ghost:hover { background: rgba(255, 194, 26, 0.22); }
+}
+
+/* Every other clickable thing (tabs, day pickers, icon buttons, toggles…).
+   :where() keeps specificity at zero so component styles still win. */
+:where(button, [role='button'], summary):where(:not(:is(.btn, .btn-primary, .btn-secondary, .btn-cool, .btn-ghost), [data-no-fx], [data-no-fx] *)) {
+  transition:
+    scale 250ms var(--fx-spring),
+    filter 250ms ease,
+    box-shadow 250ms ease,
+    background-color 250ms ease,
+    color 200ms ease;
+}
+:where(button, [role='button'], summary):where(:not(:is(.btn, .btn-primary, .btn-secondary, .btn-cool, .btn-ghost), :disabled, [data-no-fx], [data-no-fx] *)):active { scale: 0.95; }
+@media (hover: hover) {
+  :where(button, [role='button'], summary):where(:not(:is(.btn, .btn-primary, .btn-secondary, .btn-cool, .btn-ghost), :disabled, [data-no-fx], [data-no-fx] *)):hover {
+    scale: 1.05;
+    filter: brightness(1.06) saturate(1.1);
+  }
+  /* Big tap areas (video poster, full-width rows) shouldn't grow 5% */
+  :where(button, [role='button']):where(.w-full, .block):where(:not(:is(.btn, .btn-primary, .btn-secondary, .btn-cool, .btn-ghost), :disabled)):hover {
+    scale: 1.015;
+  }
+}
+button:disabled { cursor: not-allowed; }
+
+/* ---------------------------------------------------------------------
+   2. LINKS
+   --------------------------------------------------------------------- */
+
+/* Text links inside copy and lists get a gradient underline that draws in */
+:is(main p, main li, footer) a:not(:is(.btn, .btn-primary, .btn-secondary, .btn-cool, .btn-ghost), [class*='btn-'], [class*='rounded'], [class*='card'], .hover-lift, [data-spatial], :has(img, div, h3, h4, svg:only-child)) {
+  background-image: linear-gradient(90deg, currentColor, currentColor);
+  background-size: 0% 1.5px;
+  background-position: 0 100%;
+  background-repeat: no-repeat;
+  transition: background-size 350ms var(--fx-ease), color 200ms ease, translate 250ms var(--fx-spring);
+}
+@media (hover: hover) {
+  :is(main p, main li, footer) a:not(:is(.btn, .btn-primary, .btn-secondary, .btn-cool, .btn-ghost), [class*='btn-'], [class*='rounded'], [class*='card'], .hover-lift, [data-spatial], :has(img, div, h3, h4, svg:only-child)):hover {
+    background-size: 100% 1.5px;
+  }
+  footer li > a:hover { translate: 4px 0; }
+}
+
+/* Round icon links (socials, floating call / WhatsApp) spin and pop */
+a.rounded-full:not(:is(.btn, .btn-primary, .btn-secondary, .btn-cool, .btn-ghost)):not([class*='btn-']) {
+  transition: scale 300ms var(--fx-spring), rotate 400ms var(--fx-spring), background-color 250ms ease, box-shadow 250ms ease;
+}
+@media (hover: hover) {
+  a.rounded-full:not(:is(.btn, .btn-primary, .btn-secondary, .btn-cool, .btn-ghost)):not([class*='btn-']):hover {
+    scale: 1.15;
+    rotate: 8deg;
+    box-shadow: 0 12px 24px -10px rgba(255, 106, 0, 0.6);
+  }
+}
+
+/* Desktop nav links: label hops up a touch */
+header nav a > span.relative { display: inline-block; transition: translate 250ms var(--fx-spring); }
+@media (hover: hover) {
+  header nav a:hover > span.relative { translate: 0 -2px; }
+}
+
+/* ---------------------------------------------------------------------
+   3. STATIC CONTENT: hover effects for things that aren't clickable
+   --------------------------------------------------------------------- */
+@media (hover: hover) and (pointer: fine) {
+  /* Headings: lift with a soft coloured glow */
+  :is(main, footer) :is(h1, h2, h3, h4):not([data-no-fx] *) {
+    transition: translate 300ms var(--fx-spring), text-shadow 300ms ease;
+  }
+  :is(main, footer) :is(h1, h2, h3, h4):not([data-no-fx] *):hover {
+    translate: 0 -2px;
+    text-shadow: 0 8px 22px rgba(255, 106, 0, 0.22);
+  }
+
+  /* Body copy: gently darkens so the line you're reading stands out */
+  main p:not([data-no-fx] *) { transition: color 250ms ease; }
+  main p:is([class*='text-ink'], [class*='text-gray'], [class*='text-slate']):not([data-no-fx] *):hover { color: #0F2D4A; }
+
+  /* Images: slow zoom + richer colour (clipped by their rounded wrappers) */
+  :is(main, footer) img:not([data-no-fx] *) {
+    transition: scale 700ms var(--fx-ease), filter 500ms ease;
+  }
+  :is(main, footer) img:not([data-no-fx] *):hover {
+    scale: 1.06;
+    filter: saturate(1.15) contrast(1.04);
+  }
+  :is(main, footer) :is(.overflow-hidden, .rounded-3xl, .rounded-2xl):hover > img:not([data-no-fx] *) {
+    scale: 1.06;
+  }
+  /* …but the full-screen lightbox image stays put */
+  .fixed img:hover { scale: 1 !important; }
+
+  /* Chips & eyebrow labels: little wiggle */
+  :is(.chip, .chip-teal, .chip-gold, .chip-indigo) {
+    transition: scale 300ms var(--fx-spring), rotate 300ms var(--fx-spring), box-shadow 300ms ease;
+  }
+  :is(.chip, .chip-teal, .chip-gold, .chip-indigo):hover {
+    scale: 1.06;
+    rotate: -3deg;
+    box-shadow: 0 12px 24px -12px rgba(255, 106, 0, 0.45);
+  }
+  .eyebrow { transition: color 300ms ease; }
+  .eyebrow:hover { color: #C24700; }
+
+  /* Gradient headline text shimmers */
+  :is(.gradient-text, .gradient-text-cool) {
+    background-size: 200% 100%;
+    transition: background-position 800ms var(--fx-ease);
+  }
+  :is(.gradient-text, .gradient-text-cool):hover { background-position: 100% 0; }
+
+  /* Plain cards / glass panels (the premium ones already tilt) */
+  :is(.card, .glass, .glass-dark):not(.premium-card):not(.hover-lift):not([data-spatial]):not(:has(input, textarea, select, table)) {
+    transition: translate 350ms var(--fx-ease), box-shadow 350ms ease;
+  }
+  :is(.card, .glass, .glass-dark):not(.premium-card):not(.hover-lift):not([data-spatial]):not(:has(input, textarea, select, table)):hover {
+    translate: 0 -4px;
+    box-shadow: 0 24px 48px -20px rgba(15, 45, 74, 0.32), 0 8px 18px -10px rgba(242, 92, 0, 0.22);
+  }
+
+  /* List rows nudge right */
+  main li:not(.grid > li):not([data-no-fx] *) { transition: translate 250ms var(--fx-spring); }
+  main :is(ul, ol):not(.grid) > li:not([data-no-fx] *):hover { translate: 4px 0; }
+
+  /* Emoji / icon badges inside cards bounce when their card is hovered */
+  :is(.premium-card, .hover-lift, .card, [data-spatial]):hover :is(.text-3xl, .text-4xl, .text-5xl):not(:is(h1, h2, h3, h4, p)) {
+    animation: fx-bounce 600ms var(--fx-spring);
+  }
+
+  /* Table rows highlight (dashboards) */
+  tbody tr { transition: background-color 200ms ease; }
+  tbody tr:hover { background-color: rgba(255, 194, 26, 0.14); }
+
+  /* Form fields glow on hover, before focus */
+  :is(.input, input, select, textarea):not([type='checkbox']):not([type='radio']) {
+    transition: border-color 200ms ease, box-shadow 250ms ease;
+  }
+  :is(.input, input, select, textarea):not([type='checkbox']):not([type='radio']):not(:focus):hover {
+    border-color: rgba(255, 106, 0, 0.4);
+    box-shadow: 0 0 0 3px rgba(255, 106, 0, 0.08);
+  }
+
+  /* Maps & videos */
+  :is(main) :is(iframe, video) { transition: filter 400ms ease; }
+  :is(main) :is(iframe, video):hover { filter: saturate(1.15); }
+}
+
+@keyframes fx-bounce {
+  0%, 100% { translate: 0 0; }
+  40% { translate: 0 -8px; }
+  70% { translate: 0 2px; }
+}
+
+/* ---------------------------------------------------------------------
+   4. SCROLL TRANSITIONS for everything
+   ---------------------------------------------------------------------
+   hooks/useRevealAll.js marks elements below the fold data-fx="pre", then
+   data-fx="in" as they reach the screen, and removes the attribute when the
+   entrance ends. Uses `filter: opacity()` and the individual transform
+   properties, never `opacity` / `transform`, so it composes with Motion's
+   inline animations and with the hover effects above.
+   Card grids are staggered by hooks/useScrollReveal.js instead.
+   --------------------------------------------------------------------- */
+[data-fx='pre'] { filter: opacity(0); }
+[data-fx='in'] { animation: var(--fx-reveal, fx-rise) 750ms var(--fx-ease) backwards; }
+@media (prefers-reduced-motion: reduce) {
+  [data-fx] { filter: none; animation: none; }
+}
+
+/* Which entrance each kind of element gets */
+:is(h1, h2, h3, h4) { --fx-reveal: fx-heading; }               /* rise out of a soft blur */
+:is(img, video, iframe, figure) { --fx-reveal: fx-zoom; }      /* zoom in */
+:is(.btn, .btn-primary, .btn-secondary, .btn-cool, .btn-ghost) { --fx-reveal: fx-pop; }                                  /* springy pop */
+:is(.chip, .chip-teal, .chip-gold, .chip-indigo, .eyebrow, li) { --fx-reveal: fx-slide; }
+li:nth-child(even) { --fx-reveal: fx-slide-r; }                /* alternate sides */
+:is(.card, .glass, .glass-dark, .premium-card, .hover-lift, form, table, blockquote) { --fx-reveal: fx-panel; }
+
+/* Each section (numbered by useRevealAll.js) overrides the entrance, so
+   neighbouring sections never arrive the same way */
+[data-fx-v='1'] [data-fx]:nth-child(odd) { --fx-reveal: fx-slide; }
+[data-fx-v='1'] [data-fx]:nth-child(even) { --fx-reveal: fx-slide-r; }
+[data-fx-v='2'] [data-fx] { --fx-reveal: fx-pop; }
+[data-fx-v='3'] [data-fx] { --fx-reveal: fx-panel; }
+[data-fx-v='4'] [data-fx] { --fx-reveal: fx-deal; }
+[data-fx-v='5'] [data-fx] { --fx-reveal: fx-focus; }
+
+@keyframes fx-deal {
+  from { filter: opacity(0); translate: 0 -40px; rotate: -8deg; scale: 0.9; }
+  70%  { rotate: 2deg; }
+  to   { filter: none; translate: none; rotate: none; scale: none; }
+}
+@keyframes fx-focus {
+  from { filter: opacity(0) blur(14px); scale: 1.1; }
+  to   { filter: none; scale: none; }
+}
+@keyframes fx-rise {
+  from { filter: opacity(0); translate: 0 28px; }
+  to   { filter: none; translate: none; }
+}
+@keyframes fx-heading {
+  from { filter: opacity(0) blur(8px); translate: 0 24px; }
+  to   { filter: none; translate: none; }
+}
+@keyframes fx-zoom {
+  from { filter: opacity(0); scale: 0.88; }
+  to   { filter: none; scale: none; }
+}
+@keyframes fx-pop {
+  from { filter: opacity(0); scale: 0.7; }
+  70%  { scale: 1.04; }
+  to   { filter: none; scale: none; }
+}
+@keyframes fx-slide {
+  from { filter: opacity(0); translate: -36px 0; }
+  to   { filter: none; translate: none; }
+}
+@keyframes fx-slide-r {
+  from { filter: opacity(0); translate: 36px 0; }
+  to   { filter: none; translate: none; }
+}
+@keyframes fx-panel {
+  from { filter: opacity(0); translate: 0 56px; rotate: x 8deg; }
+  to   { filter: none; translate: none; rotate: none; }
+}
+
+/* Top-of-page scroll progress bar (Layout.jsx) */
+.scroll-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 60;
+  transform-origin: 0 50%;
+  pointer-events: none;
+  background: linear-gradient(90deg, #FF6A00 0%, #FFC21A 100%);
+  box-shadow: 0 0 12px rgba(255, 106, 0, 0.5);
+}
+
+/* ---------- Contact page: chat typing dots, ringing phone, clock ---------- */
+.typing-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #128C4B;
+  animation: typing-bounce 1s ease-in-out infinite;
+}
+@keyframes typing-bounce {
+  0%, 60%, 100% { translate: 0 0; opacity: 0.5; }
+  30% { translate: 0 -5px; opacity: 1; }
+}
+.ring-wave {
+  position: absolute;
+  inset: 0;
+  border-radius: 1rem;
+  border: 3px solid #fff;
+  animation: ring-wave 1.8s ease-out infinite;
+}
+@keyframes ring-wave {
+  from { scale: 1; opacity: 0.9; }
+  to { scale: 1.9; opacity: 0; }
+}
+.clock-hand {
+  transform-origin: 28px 28px;
+  animation: clock-spin 6s linear infinite;
+}
+.clock-hand-slow { animation-duration: 72s; }
+@keyframes clock-spin { to { transform: rotate(360deg); } }

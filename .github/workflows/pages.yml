@@ -1,8 +1,10 @@
 name: Deploy frontend to GitHub Pages
 
+# Manual only. GitHub Pages cannot forward /api to the API server, so on Pages
+# the forms and logins only work if the repository variable VITE_API_URL is set
+# and the API runs with CROSS_SITE_COOKIES=true. Vercel or Netlify (which do
+# forward /api) are the supported hosts; see README "Going live".
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -34,6 +36,7 @@ jobs:
       - name: Build with repo-aware base path
         env:
           VITE_BASE: /${{ github.event.repository.name }}/
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
         run: |
           echo "Using base: $VITE_BASE"
           npx vite build --base "$VITE_BASE"
