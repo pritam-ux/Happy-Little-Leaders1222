@@ -1,4 +1,5 @@
 const router = require('express').Router();
+const { recordActivity } = require('../lib/activity');
 const Attendance = require('../models/Attendance');
 const User = require('../models/User');
 const { requireAuth, requireRole } = require('../middleware/auth');
@@ -31,6 +32,7 @@ router.post('/', requireAuth, requireRole('teacher', 'admin'), validate(schemas.
     { status, classroom: classroom || student.classroom, note, markedBy: req.user._id },
     { upsert: true, new: true, setDefaultsOnInsert: true, runValidators: true }
   );
+  await recordActivity(req.user, 'attendance', { studentId, classroom: record.classroom, detail: `${status || 'present'} on ${date}` });
   res.status(201).json(record);
 }));
 

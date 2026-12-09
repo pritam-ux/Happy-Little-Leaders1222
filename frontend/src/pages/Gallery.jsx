@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, useAnimationControls, useReducedMotion } from 'framer-motion';
 import { GALLERY_CATEGORIES, GALLERY_PHOTOS } from '../lib/images.js';
 import { PLAY } from '../lib/palette.js';
 import { Blob, Sparkle, GradientStripe } from '../components/Decor.jsx';
@@ -10,10 +10,73 @@ const CATEGORY_ICON = { All: '✨', 'Rainy Day': '☔', 'Flag Day': '🎏', 'Our
 
 const SPRING = { type: 'spring', stiffness: 260, damping: 26 };
 
+// Each photo hangs at its own slight angle (stable per photo, -3.2° to 3.2°)
+const tilt = (id) => (((id * 37) % 9) - 4) * 0.8;
+
+// Pinboard card: drops in from above, snaps flat onto the board with a spring,
+// and on leaving swings loose and falls away. `c` = { rot, delay, i, reduce }.
+const PIN_CARD = {
+  off: (c) => (c.reduce ? { opacity: 0 } : { opacity: 0, y: -110, scale: 1.14, rotate: c.rot * 4 }),
+  on: (c) => ({
+    opacity: 1,
+    y: 0,
+    scale: 1,
+    rotate: c.rot,
+    transition: c.reduce
+      ? { duration: 0.2 }
+      : { type: 'spring', stiffness: 520, damping: 22, mass: 0.8, delay: c.delay, opacity: { duration: 0.15, delay: c.delay } },
+  }),
+  gone: (c) =>
+    c.reduce
+      ? { opacity: 0, transition: { duration: 0.15 } }
+      : {
+          opacity: 0,
+          y: 160,
+          rotate: c.rot * 5 + (c.i % 2 ? 16 : -16),
+          transition: { duration: 0.38, ease: [0.45, 0, 1, 1] },
+        },
+};
+
+// The pin (or tape) presses in a beat after its photo lands
+const PIN = {
+  off: (c) => (c.reduce ? { opacity: 0 } : { opacity: 0, scale: 2.2, y: -10 }),
+  on: (c) => ({
+    opacity: 1,
+    scale: 1,
+    y: 0,
+    transition: c.reduce ? { duration: 0.2 } : { type: 'spring', stiffness: 700, damping: 16, delay: c.delay + 0.22 },
+  }),
+  gone: { opacity: 0, scale: 0.4, transition: { duration: 0.12 } },
+};
+
+// Cork in a wooden frame
+const BOARD_STYLE = {
+  backgroundColor: '#E6C79C',
+  backgroundImage:
+    'radial-gradient(rgba(122, 74, 32, 0.22) 1px, transparent 1.5px), radial-gradient(rgba(255, 255, 255, 0.3) 1px, transparent 1.5px)',
+  backgroundSize: '9px 9px, 13px 13px',
+  backgroundPosition: '0 0, 4px 6px',
+  boxShadow:
+    'inset 0 3px 16px rgba(90, 50, 15, 0.35), 0 0 0 10px #B8814F, 0 0 0 12px #8F5A2E, 0 34px 60px -24px rgba(15, 45, 74, 0.5)',
+};
+
 export default function Gallery() {
   const [category, setCategory] = useState('All');
   const [activeId, setActiveId] = useState(null);
   const tabId = useId();
+  const reduce = useReducedMotion();
+  const board = useAnimationControls();
+  const firstRender = useRef(true);
+
+  // The board gives a small thud as the new photos snap on
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    if (reduce) return;
+    board.start({ y: [0, 4, -1, 0], transition: { duration: 0.45, delay: 0.3, ease: 'easeOut' } });
+  }, [category, reduce, board]);
 
   const photos = category === 'All' ? GALLERY_PHOTOS : GALLERY_PHOTOS.filter((p) => p.category === category);
   const index = photos.findIndex((p) => p.id === activeId);
@@ -133,52 +196,86 @@ export default function Gallery() {
           </button>
         </div>
 
-        <motion.div layout className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 grid-flow-dense">
-          <AnimatePresence mode="popLayout" initial={false}>
-            {photos.map((p, i) => {
-              const t = PLAY[CATEGORY_TONE[p.category]];
-              return (
-                <motion.button
-                  key={p.id}
-                  layout
-                  layoutId={`gallery-photo-${p.id}`}
-                  onClick={() => setActiveId(p.id)}
-                  aria-label={`Open photo: ${p.label}`}
-                  className={`group relative overflow-hidden rounded-3xl border-4 ${
-                    p.tall ? 'row-span-2 aspect-[3/4] sm:aspect-auto' : 'aspect-[4/3]'
-                  }`}
-                  style={{ borderColor: t.bg, background: t.bg }}
-                  initial={{ opacity: 0, scale: 0.8 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.8 }}
-                  whileHover={{ y: -6, rotate: i % 2 ? 1.2 : -1.2 }}
-                  whileTap={{ scale: 0.97 }}
-                  transition={SPRING}
-                  data-no-fx
-                >
-                  <img
-                    src={p.src}
-                    alt={p.label}
-                    loading="lazy"
-                    decoding="async"
-                    className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-110"
-                  />
-                  <span
-                    aria-hidden="true"
-                    className="absolute top-2 left-2 w-8 h-8 rounded-full grid place-items-center text-base bg-white/95 shadow-soft scale-0 group-hover:scale-100 group-focus-visible:scale-100 transition-transform duration-300"
+        {/* The pinboard: a cork board in a wooden frame. Changing the theme unpins every
+            photo (they drop away) and snaps the new set onto the board, one by one. Cards
+            are keyed by theme so even photos in both sets get re-pinned. */}
+        <motion.div
+          animate={board}
+          className="relative rounded-[2rem] mx-3 sm:mx-3 p-4 pt-12 sm:p-8 sm:pt-14"
+          style={BOARD_STYLE}
+        >
+          <div className="absolute top-3 left-1/2 -translate-x-1/2 z-10 whitespace-nowrap" aria-live="polite">
+            <span className="inline-flex items-center gap-2 rounded-md bg-white px-3 py-1 font-display font-bold text-sm text-ink shadow-soft -rotate-1">
+              <span aria-hidden="true">📌</span> {category === 'All' ? 'Everything' : category}
+              <span className="font-sans text-xs font-bold rounded-full px-1.5 py-0.5" style={{ background: PLAY[CATEGORY_TONE[category]].bg, color: PLAY[CATEGORY_TONE[category]].deep }}>
+                {photos.length}
+              </span>
+            </span>
+          </div>
+
+          <motion.div layout className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-4 gap-y-6 sm:gap-x-6 sm:gap-y-8 grid-flow-dense">
+            <AnimatePresence mode="popLayout">
+              {photos.map((p, i) => {
+                const t = PLAY[CATEGORY_TONE[p.category]];
+                const c = { rot: tilt(p.id), delay: Math.min(i * 0.045, 0.7), i, reduce };
+                const taped = p.id % 3 === 0;
+                return (
+                  <motion.button
+                    key={`${category}-${p.id}`}
+                    layout
+                    layoutId={`gallery-photo-${category}-${p.id}`}
+                    custom={c}
+                    variants={PIN_CARD}
+                    initial="off"
+                    animate="on"
+                    exit="gone"
+                    whileHover={reduce ? undefined : { rotate: 0, y: -8, scale: 1.04, zIndex: 5, transition: SPRING }}
+                    whileTap={{ scale: 0.97 }}
+                    transition={{ layout: SPRING }}
+                    onClick={() => setActiveId(p.id)}
+                    aria-label={`Open photo: ${p.label}`}
+                    className={`group relative flex flex-col bg-white p-2 sm:p-2.5 pb-0 rounded-md text-left ${p.tall ? 'row-span-2' : ''}`}
+                    style={{ boxShadow: '0 2px 3px rgba(60, 35, 10, 0.25), 0 14px 24px -12px rgba(60, 35, 10, 0.55)' }}
+                    data-no-fx
                   >
-                    {CATEGORY_ICON[p.category]}
-                  </span>
-                  <span
-                    className="absolute inset-x-0 bottom-0 translate-y-full px-3 pb-3 pt-8 text-left font-display font-bold text-white transition-transform duration-300 group-hover:translate-y-0 group-focus-visible:translate-y-0"
-                    style={{ background: `linear-gradient(to top, ${t.deep}F2, transparent)` }}
-                  >
-                    {p.label}
-                  </span>
-                </motion.button>
-              );
-            })}
-          </AnimatePresence>
+                    {/* pin or tape, pressed in just after the photo lands */}
+                    <span className="absolute -top-3 left-1/2 -ml-3 w-6 h-6 z-10 pointer-events-none" aria-hidden="true">
+                      <motion.span custom={c} variants={PIN} className="block w-full h-full">
+                        {taped ? (
+                          <span
+                            className="absolute left-1/2 top-1/2 w-16 h-5 -ml-8 -mt-2.5 rounded-sm"
+                            style={{ background: `${t.solid}8C`, rotate: `${c.rot * -3}deg` }}
+                          />
+                        ) : (
+                          <span
+                            className="block w-6 h-6 rounded-full"
+                            style={{
+                              background: `radial-gradient(circle at 35% 30%, #fff 0 12%, ${t.solid} 38%, ${t.deep} 100%)`,
+                              boxShadow: '0 3px 4px rgba(40, 20, 5, 0.45)',
+                            }}
+                          />
+                        )}
+                      </motion.span>
+                    </span>
+
+                    <span className={`relative block overflow-hidden rounded-sm bg-gold-100 ${p.tall ? 'aspect-[3/4] sm:aspect-auto sm:flex-1 sm:min-h-0' : 'aspect-[4/3]'}`}>
+                      <img
+                        src={p.src}
+                        alt={p.label}
+                        loading="lazy"
+                        decoding="async"
+                        className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-110"
+                      />
+                    </span>
+                    <span className="flex items-center gap-1.5 px-1 py-2 sm:py-2.5 font-display font-bold text-xs sm:text-sm text-ink min-w-0">
+                      <span aria-hidden="true">{CATEGORY_ICON[p.category]}</span>
+                      <span className="truncate">{p.label}</span>
+                    </span>
+                  </motion.button>
+                );
+              })}
+            </AnimatePresence>
+          </motion.div>
         </motion.div>
       </section>
 
@@ -200,7 +297,7 @@ export default function Gallery() {
               <div className="absolute inset-0 bg-ink/85 backdrop-blur-sm" onClick={close} aria-hidden="true" />
 
               <motion.figure
-                layoutId={`gallery-photo-${active.id}`}
+                layoutId={`gallery-photo-${category}-${active.id}`}
                 className="relative max-h-full overflow-hidden rounded-3xl bg-ink border-4 border-white"
                 transition={SPRING}
                 drag="x"

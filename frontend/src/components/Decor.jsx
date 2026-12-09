@@ -8,7 +8,8 @@ const TONES = {
   pink: 'bg-gold/45',
 };
 
-export function Blob({ tone = 'brand', className = '', size = 'w-72 h-72', animate = true, style }) {
+// Still by default: a moving 60px blur is redrawn every frame, a still one is drawn once
+export function Blob({ tone = 'brand', className = '', size = 'w-72 h-72', animate = false, style }) {
   return (
     <div
       aria-hidden="true"

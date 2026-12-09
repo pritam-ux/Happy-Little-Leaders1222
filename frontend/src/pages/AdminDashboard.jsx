@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../api.js';
 import { motion } from 'framer-motion';
@@ -77,7 +78,11 @@ export default function AdminDashboard() {
               { label: 'Parents', value: counts.parents, icon: '👪', hint: `${counts.teachers} ${counts.teachers === 1 ? 'teacher' : 'teachers'}, ${counts.admins} ${counts.admins === 1 ? 'admin' : 'admins'}` },
               { label: 'Announcements', value: announcements.length, icon: '📣', hint: 'live for families' },
             ]}
-          />
+          >
+            <div className="relative mt-5">
+              <Link to="/dashboard-principal" className="btn-cool !py-2 !px-4 text-sm">🧑‍🏫 Principal's page: teacher activity</Link>
+            </div>
+          </AccountHero>
 
           <Tabs tabs={tabs} value={tab} onChange={setTab} />
 

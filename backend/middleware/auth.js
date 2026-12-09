@@ -76,7 +76,7 @@ function requireRole(...roles) {
 function sameOriginOnly(req, res, next) {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
   const origin = req.headers.origin;
-  if (origin && !config.clientOrigins.includes(origin.replace(/\/$/, ''))) {
+  if (origin && !config.isAllowedOrigin(origin)) {
     return res.status(403).json({ message: 'Request blocked: unknown origin' });
   }
   next();

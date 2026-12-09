@@ -24,7 +24,13 @@ services:
         sync: false
       - key: ADMIN_EMAIL
         sync: false
-      - key: ADMIN_PASSWORD       # 12+ characters; remove after the first start
+      - key: ADMIN_PASSWORD       # 8+ chars, letter + number; one per ADMIN_EMAIL, comma separated; remove after the first start
+        sync: false
+      - key: TEACHER_EMAIL        # optional: teacher accounts, comma separated
+        sync: false
+      - key: TEACHER_PASSWORD     # one per TEACHER_EMAIL (only used to create a new account)
+        sync: false
+      - key: TEACHER_CLASSROOM    # one per TEACHER_EMAIL, e.g. Playgroup,Nursery
         sync: false
       - key: TRUST_PROXY          # 2 = Render + the Vercel/Netlify /api rewrite
         value: 2

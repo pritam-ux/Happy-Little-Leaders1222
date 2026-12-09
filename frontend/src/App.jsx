@@ -10,6 +10,7 @@ import Login from './pages/Login.jsx';
 import ParentDashboard from './pages/ParentDashboard.jsx';
 import TeacherDashboard from './pages/TeacherDashboard.jsx';
 import AdminDashboard from './pages/AdminDashboard.jsx';
+import PrincipalDashboard from './pages/PrincipalDashboard.jsx';
 import NotFound from './pages/NotFound.jsx';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
 
@@ -45,6 +46,15 @@ export default function App() {
           element={
             <ProtectedRoute roles={['admin']}>
               <AdminDashboard />
+            </ProtectedRoute>
+          }
+        />
+        {/* The principal's view of teacher activity: open to admin accounts */}
+        <Route
+          path="/dashboard-principal"
+          element={
+            <ProtectedRoute roles={['admin']}>
+              <PrincipalDashboard />
             </ProtectedRoute>
           }
         />

@@ -10,7 +10,8 @@
     "seed": "node seed.js",
     "test": "node --test test/api.test.js",
     "keygen": "node scripts/keygen.js",
-    "encrypt-existing": "node scripts/encrypt-existing.js"
+    "encrypt-existing": "node scripts/encrypt-existing.js",
+    "db:check": "node scripts/db-check.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

@@ -162,7 +162,7 @@ export default function RollingPanda() {
         onClick={roll}
         aria-label="Roll the panda"
         title="Click me!"
-        className="block w-full h-full rounded-full cursor-pointer drop-shadow-md focus:outline-none focus-visible:ring-4 focus-visible:ring-gold/70"
+        className="block w-full h-full rounded-full cursor-pointer shadow-md focus:outline-none focus-visible:ring-4 focus-visible:ring-gold/70"
         whileHover={rolling ? undefined : { rotate: [0, -8, 8, 0], transition: { duration: 0.5 } }}
         whileTap={rolling ? undefined : { scale: 0.92 }}
       >

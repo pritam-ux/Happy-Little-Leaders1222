@@ -28,6 +28,30 @@ for (const [path, heading] of PAGES) {
   });
 }
 
+test('moving between pages lands at the top of the new page, fully shown', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/');
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await page.locator('footer a[href="/programs"]').first().click();
+  await expect(page).toHaveURL(/\/programs$/);
+  await expect(page.locator('main h1')).toHaveCount(1); // old page has left
+  await expect(page.locator('main h1')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  // The page wrapper is left with no filter or transform once it has arrived,
+  // so full-screen overlays inside pages (gallery lightbox) are not trapped
+  const wrapper = page.locator('main > div').first();
+  await expect.poll(() => wrapper.evaluate((el) => getComputedStyle(el).filter)).toBe('none');
+  await expect.poll(() => wrapper.evaluate((el) => getComputedStyle(el).transform)).toBe('none');
+  // Scrolling down the new page uncovers every card grid
+  for (let y = 0; y < 12; y += 1) {
+    await page.mouse.wheel(0, 700);
+    await page.waitForTimeout(120);
+  }
+  await expect.poll(() => page.locator('main [style*="opacity: 0"]').count(), { timeout: 5000 }).toBe(0);
+  expect(errors).toEqual([]);
+});
+
 test('an unknown address shows the not-found page', async ({ page }) => {
   await page.goto('/no-such-page');
   await expect(page.getByText(/page not found/i)).toBeVisible();

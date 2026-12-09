@@ -26,7 +26,7 @@ app.use(helmet({
 app.use(cors({
   origin(origin, done) {
     // No Origin header = same-origin page load, a proxy, or a server-side client
-    done(null, !origin || config.clientOrigins.includes(origin.replace(/\/$/, '')));
+    done(null, !origin || config.isAllowedOrigin(origin));
   },
   credentials: true,
   methods: ['GET', 'POST', 'PATCH', 'DELETE'],
@@ -55,6 +55,7 @@ app.use('/api/reports', require('./routes/reports'));
 app.use('/api/inquiries', require('./routes/inquiries'));
 app.use('/api/visits', require('./routes/visits'));
 app.use('/api/newsletter', require('./routes/newsletter'));
+app.use('/api/activity', require('./routes/activity'));
 
 app.use('/api', (_req, res) => res.status(404).json({ message: 'Not found' }));
 

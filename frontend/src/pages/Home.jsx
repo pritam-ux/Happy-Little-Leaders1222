@@ -208,7 +208,7 @@ function Hero() {
             {stats.map((s) => (
               <div
                 key={s.label}
-                className={`relative rounded-2xl bg-white/85 backdrop-blur p-2.5 sm:p-3 text-center border border-white/70 hover-lift`}
+                className={`relative rounded-2xl bg-white/95 p-2.5 sm:p-3 text-center border border-white/70 hover-lift`}
                 style={{ boxShadow: '0 12px 24px -16px rgba(15, 45, 74,0.25)' }}
               >
                 <div className={`mx-auto w-9 h-9 sm:w-10 sm:h-10 rounded-xl grid place-items-center mb-1 ${STAT_TONE[s.tone].bg}`}>
@@ -445,7 +445,7 @@ function WhyChooseUs() {
             <div className="text-2xl" aria-hidden="true">🌟</div>
             <div className="font-display font-extrabold text-lg mt-1">Happy Little Leaders</div>
           </div>
-          <div className="rounded-2xl p-5 text-center bg-white/70 backdrop-blur ring-1 ring-ink/10">
+          <div className="rounded-2xl p-5 text-center bg-white/85 ring-1 ring-ink/10">
             <div className="text-2xl" aria-hidden="true">🏫</div>
             <div className="font-display font-extrabold text-lg mt-1 text-ink/70">Typical Preschool</div>
           </div>
@@ -492,7 +492,7 @@ function ComparisonRow({ row }) {
       <div className="rounded-2xl p-3.5 grid place-items-center" style={{ background: 'linear-gradient(135deg, rgba(255, 106, 0,0.1) 0%, rgba(255, 194, 26,0.12) 100%)' }}>
         <Mark yes={row.hll} strong />
       </div>
-      <div className="rounded-2xl p-3.5 grid place-items-center bg-white/70 backdrop-blur ring-1 ring-ink/10">
+      <div className="rounded-2xl p-3.5 grid place-items-center bg-white/85 ring-1 ring-ink/10">
         <Mark yes={row.typical} />
       </div>
     </>

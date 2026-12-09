@@ -1,4 +1,5 @@
 const router = require('express').Router();
+const { recordActivity } = require('../lib/activity');
 const bcrypt = require('bcryptjs');
 const User = require('../models/User');
 const { setSession, clearSession, requireAuth } = require('../middleware/auth');
@@ -36,6 +37,7 @@ router.post('/login', limits.login, validate(schemas.login), wrap(async (req, re
   }
   await user.recordLogin();
   setSession(res, user);
+  await recordActivity(user, 'login');
   res.json({ user: user.toSafeJSON() });
 }));
 

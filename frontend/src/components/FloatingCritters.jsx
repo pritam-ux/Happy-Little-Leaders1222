@@ -337,7 +337,7 @@ export default function FloatingCritters() {
             onAnimationComplete={() => remove(c.id)}
           >
             <motion.div
-              className="w-full h-full drop-shadow-sm"
+              className="w-full h-full"
               style={{ scaleX: c.flip ? -1 : 1, originY: c.kind.dir === 'ground' ? 1 : 0.5 }}
               animate={IDLE[c.kind.idle].animate}
               transition={IDLE[c.kind.idle].transition}

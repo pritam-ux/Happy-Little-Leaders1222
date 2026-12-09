@@ -14,7 +14,7 @@ const phone = z.string({ error: 'Phone number is required' }).trim().regex(/^\+?
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must look like 2026-01-31');
 const password = z
   .string({ error: 'Password is required' })
-  .min(10, 'Password must be at least 10 characters')
+  .min(8, 'Password must be at least 8 characters')
   .max(128, 'Password is too long')
   .refine((p) => /[a-z]/i.test(p) && /\d/.test(p), 'Password needs at least one letter and one number');
 
@@ -76,6 +76,10 @@ const schemas = {
     note: optional(300, 'Note'),
   }),
   attendanceQuery: z.object({ studentId: objectId.optional(), classroom: text(40).optional() }),
+  activityQuery: z.object({
+    teacherId: objectId.optional(),
+    days: z.coerce.number().int().min(1).max(365).default(30),
+  }),
   report: z.object({
     studentId: objectId,
     term: required(40, 'Term'),

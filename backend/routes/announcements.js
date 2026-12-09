@@ -1,4 +1,5 @@
 const router = require('express').Router();
+const { recordActivity } = require('../lib/activity');
 const mongoose = require('mongoose');
 const Announcement = require('../models/Announcement');
 const { requireAuth, requireRole } = require('../middleware/auth');
@@ -16,6 +17,7 @@ router.get('/', requireAuth, wrap(async (req, res) => {
 
 router.post('/', requireAuth, requireRole('teacher', 'admin'), validate(schemas.announcement), wrap(async (req, res) => {
   const item = await Announcement.create({ ...req.valid.body, postedBy: req.user._id });
+  await recordActivity(req.user, 'announcement', { detail: item.title });
   res.status(201).json(item);
 }));
 

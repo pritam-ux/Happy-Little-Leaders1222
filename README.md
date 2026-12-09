@@ -165,8 +165,8 @@ What protects the live site:
 
 1. **Database**: create a MongoDB Atlas cluster, a database user limited to this database, and switch on Atlas backups. Copy the connection string.
 2. **Secrets**: `cd backend && npm run keygen`. Keep a private copy of `DATA_ENCRYPTION_KEY`; without it the encrypted details cannot be read.
-3. **API host (Render)**: set `MONGO_URI`, `JWT_SECRET`, `DATA_ENCRYPTION_KEY`, `CLIENT_ORIGIN` (the site address), `ADMIN_EMAIL`, `ADMIN_PASSWORD` (12+ characters) and `TRUST_PROXY=2`. `render.yaml` lists them. The API refuses to start if any required one is missing or weak.
-4. **First start**: the admin account is created from `ADMIN_EMAIL` / `ADMIN_PASSWORD`. Log in, then delete `ADMIN_PASSWORD` from the host.
+3. **API host (Render)**: set `MONGO_URI`, `JWT_SECRET`, `DATA_ENCRYPTION_KEY`, `CLIENT_ORIGIN` (the site address), `ADMIN_EMAIL`, `ADMIN_PASSWORD` (8+ characters with a letter and a number; several admins: comma-separated emails and passwords in the same order) and `TRUST_PROXY=2`. `render.yaml` lists them. The API refuses to start if any required one is missing or weak.
+4. **First start**: the admin account is created from `ADMIN_EMAIL` / `ADMIN_PASSWORD`. Log in, then delete `ADMIN_PASSWORD` from the host. Teacher accounts can be set the same way with `TEACHER_EMAIL`, `TEACHER_PASSWORD` and `TEACHER_CLASSROOM` (comma lists, same order); an existing account listed there is switched to teacher and signed out, keeping its password. An email in `ADMIN_EMAIL` is made an admin on every start, so remove it from there to make it a teacher.
 5. **Existing data**: run `npm run encrypt-existing` once (with the production variables) to encrypt records saved before encryption was added.
 6. **Site host (Vercel or Netlify)**: no variables needed. `/api` is forwarded to the API by `vercel.json` / `netlify.toml`; if the API address changes, update it in those files.
 7. **GitHub**: protect `main` and require the `CI` checks (API tests, site build + browser smoke test, dependency and secret scan) before merging.

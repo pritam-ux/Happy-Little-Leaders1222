@@ -7,14 +7,18 @@ import FloatingActions from './FloatingActions.jsx';
 import FloatingCritters from './FloatingCritters.jsx';
 import RollingPanda from './RollingPanda.jsx';
 import IntroSplash from './IntroSplash.jsx';
-import useScrollReveal from '../hooks/useScrollReveal.js';
 import useSpatialCards from '../hooks/useSpatialCards.js';
 import useRevealAll from '../hooks/useRevealAll.js';
+import useScrollReveal from '../hooks/useScrollReveal.js';
+
+// Strong ease-out: moves at once, settles softly
+const EASE_OUT = [0.23, 1, 0.32, 1];
 
 export default function Layout() {
   const { pathname, hash } = useLocation();
   const rootRef = useRef(null);
 
+  // New page starts at the top. Links to an anchor (#section) are scrolled by their page.
   useEffect(() => {
     if (!hash) window.scrollTo({ top: 0, behavior: 'instant' });
   }, [pathname, hash]);
@@ -62,13 +66,15 @@ export default function Layout() {
         <motion.div aria-hidden="true" className="scroll-progress" style={{ scaleX: progress }} />
         <Navbar />
         <main className="flex-1">
-          {/* Each page fades up as it arrives. Ends at transform: none, so
-              position: fixed overlays inside pages (e.g. the gallery lightbox) still work. */}
+          {/* Each new page rises in. Only opacity and transform animate, which
+              the GPU handles without repainting the page. No exit animation:
+              it held back the new page's own animations. Ends at
+              transform: none, so fixed overlays inside pages still work. */}
           <motion.div
             key={pathname}
-            initial={{ opacity: 0, y: 24 }}
+            initial={{ opacity: 0, y: reduce ? 0 : 12 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ type: 'spring', bounce: 0.15, visualDuration: 0.5, delay: 0 }}
+            transition={{ duration: 0.32, ease: EASE_OUT }}
           >
             {ready && <Outlet />}
           </motion.div>
