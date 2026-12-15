@@ -85,4 +85,14 @@ module.exports = {
   // Who gets the summary (comma list); empty = every admin account
   digestTo: (env.DIGEST_TO || '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean),
   digestWeekly: env.DIGEST_WEEKLY !== 'false',
+  // Google reviews for the home page, read through the Places API. Optional.
+  google: {
+    apiKey: env.GOOGLE_PLACES_API_KEY || '',
+    // The campuses' Google place ids, comma separated. Without them the
+    // listings are found by name once at startup (and logged, to pin here).
+    placeIds: (env.GOOGLE_PLACE_IDS || '').split(',').map((s) => s.trim()).filter(Boolean),
+    searches: (env.GOOGLE_PLACE_SEARCH ||
+      'Happy Little Leaders preschool Chintalkunta Hyderabad|Happy Little Leaders preschool Vanasthalipuram Hyderabad')
+      .split('|').map((s) => s.trim()).filter(Boolean),
+  },
 };

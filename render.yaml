@@ -42,6 +42,10 @@ services:
         sync: false
       - key: DIGEST_TO            # optional; empty = every admin account
         sync: false
+      - key: GOOGLE_PLACES_API_KEY  # optional, for Google reviews on the home page
+        sync: false
+      - key: GOOGLE_PLACE_IDS       # optional; found by name when empty
+        sync: false
       - key: TRUST_PROXY          # 2 = Render + the Vercel/Netlify /api rewrite
         value: 2
       - key: JWT_EXPIRES_IN

@@ -199,3 +199,52 @@ describe('weekly summary', () => {
     assert.equal(weekKey(new Date('2026-12-19T10:00:00Z')).key, '2026-12-14');
   });
 });
+
+describe('google reviews', () => {
+  const config = require('../config');
+  const { resetGoogleCache } = require('../lib/googleReviews');
+  const realFetch = global.fetch;
+  const json = (body) => ({ ok: true, json: async () => body, text: async () => JSON.stringify(body) });
+
+  test('without an API key the site is told they are not set up', async () => {
+    resetGoogleCache();
+    const res = await request(app).get('/api/testimonials/google');
+    assert.equal(res.status, 200);
+    assert.equal(res.body.available, false);
+  });
+
+  test('finds the school by name, merges both campuses, and serves from cache', async () => {
+    resetGoogleCache();
+    config.google.apiKey = 'test-key';
+    let calls = 0;
+    global.fetch = async (url) => {
+      calls += 1;
+      if (url.endsWith('places:searchText')) {
+        return json({ places: [
+          { id: 'other', displayName: { text: 'Some Other School' } },
+          { id: url.length && calls === 1 ? 'pA' : 'pB', displayName: { text: 'Happy Little Leaders Preschool' }, formattedAddress: 'Hyderabad' },
+        ] });
+      }
+      const id = url.includes('/places/pA') ? 'pA' : 'pB';
+      return json({
+        id, displayName: { text: `HLL ${id}` }, rating: id === 'pA' ? 5 : 4, userRatingCount: id === 'pA' ? 30 : 10, googleMapsUri: `https://maps.google.com/?cid=${id}`,
+        reviews: [{ name: `r-${id}`, rating: 5, text: { text: `Lovely school ${id}` }, relativePublishTimeDescription: 'a month ago',
+          publishTime: id === 'pA' ? '2026-10-01T00:00:00Z' : '2026-11-01T00:00:00Z', authorAttribution: { displayName: `Parent ${id}`, uri: 'https://maps.google.com/contrib/1' } }],
+      });
+    };
+    try {
+      const first = (await request(app).get('/api/testimonials/google')).body;
+      assert.equal(first.available, true);
+      assert.equal(first.count, 40);
+      assert.equal(first.rating, 4.8, 'weighted by number of ratings');
+      assert.deepEqual(first.reviews.map((r) => r.author), ['Parent pB', 'Parent pA'], 'newest first');
+      const before = calls;
+      await request(app).get('/api/testimonials/google');
+      assert.equal(calls, before, 'second visit is served from the cache');
+    } finally {
+      global.fetch = realFetch;
+      config.google.apiKey = '';
+      resetGoogleCache();
+    }
+  });
+});

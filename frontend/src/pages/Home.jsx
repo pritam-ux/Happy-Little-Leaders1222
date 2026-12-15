@@ -64,14 +64,6 @@ const activities = [
   { key: 'speaking', title: 'Public Speaking', icon: '🎤', body: 'Show & tell builds early confidence.', why: 'Small voices, big confidence.', tone: 'grape' },
 ];
 
-const reviews = [
-  { name: 'Sneha R.', rating: 5, text: 'My daughter looks forward to school every morning. The teachers are wonderful and the activities are so creative!', tone: 'berry' },
-  { name: 'Arjun K.', rating: 5, text: 'A truly safe and loving environment. We love the regular updates from the parent dashboard.', tone: 'sky' },
-  { name: 'Priya M.', rating: 5, text: "Beautiful campus, fantastic curriculum. We can see real growth in our son's confidence.", tone: 'grape' },
-  { name: 'Ramesh G.', rating: 5, text: 'The daycare facility is a blessing for working parents. Truly motherly care.', tone: 'mint' },
-  { name: 'Lakshmi V.', rating: 4, text: 'Wonderful teachers, lovely festivals. Our little one is thriving here.', tone: 'sun' },
-];
-
 const safetyItems = [
   { key: 'cctv', title: 'CCTV Surveillance', body: '24x7 cameras across classrooms, corridors and play areas.', icon: '📹', tone: 'sky' },
   { key: 'sanitize', title: 'Daily Sanitization', body: 'Toys, surfaces and washrooms sanitized throughout the day.', icon: '🧼', tone: 'mint' },
@@ -158,6 +150,11 @@ function useHeroPointer(ref) {
 }
 
 function Hero() {
+  // The real Google rating, when the server has it (same cached reply as the reviews section)
+  const [googleRating, setGoogleRating] = useState(null);
+  useEffect(() => {
+    api('/testimonials/google').then((g) => g?.available && g.rating && setGoogleRating(g.rating)).catch(() => {});
+  }, []);
   const ref = useRef(null);
   const reduce = useReducedMotion();
   const pointer = useHeroPointer(ref);
@@ -255,8 +252,8 @@ function Hero() {
                style={{ boxShadow: '0 25px 50px -12px rgba(255, 194, 26,0.45)' }}>
             <span className="text-base sm:text-2xl">⭐</span>
             <div className="text-[11px] sm:text-sm leading-tight">
-              <div className="font-bold text-brand-700">4.9/5</div>
-              <div className="text-ink/70">Parent rating</div>
+              <div className="font-bold text-brand-700">{googleRating ? `${googleRating.toFixed(1)}/5` : 'Loved by'}</div>
+              <div className="text-ink/70">{googleRating ? 'on Google' : 'families'}</div>
             </div>
           </div>
           </div>
@@ -704,34 +701,52 @@ function SafetySection() {
   );
 }
 
-// Reviews parents write from their dashboard, once the school approves them.
-// Until there are any, the sample reviews above are shown.
+// Reviews: the school's Google reviews (read through Google's API and credited
+// to Google) and reviews parents write from their dashboard once the office
+// approves them. Nothing here is written by the school itself.
 const REVIEW_TONES = ['berry', 'sky', 'grape', 'mint', 'sun', 'tangerine'];
-function useParentReviews() {
-  const [live, setLive] = useState([]);
+const GOOGLE_SEARCH_URL = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('Happy Little Leaders preschool Hyderabad')}`;
+const clip = (t, n = 320) => (t.length > n ? `${t.slice(0, t.lastIndexOf(' ', n))}…` : t);
+
+function useReviews() {
+  const [state, setState] = useState({ loaded: false, google: null, parents: [] });
   useEffect(() => {
-    api('/testimonials')
-      .then((list) => setLive(list.map((r, n) => ({ ...r, tone: REVIEW_TONES[n % REVIEW_TONES.length] }))))
-      .catch(() => {});
+    Promise.all([api('/testimonials/google').catch(() => null), api('/testimonials').catch(() => [])]).then(([google, parents]) =>
+      setState({ loaded: true, google: google?.available ? google : null, parents: parents || [] })
+    );
   }, []);
-  return live;
+  const list = [
+    ...(state.google?.reviews || []).map((r) => ({
+      id: r.id, name: r.author, text: r.text, rating: r.rating, source: 'google', when: r.when, url: r.url, authorUrl: r.authorUrl,
+    })),
+    ...state.parents.map((r) => ({ ...r, source: 'parent' })),
+  ].map((r, n) => ({ ...r, tone: REVIEW_TONES[n % REVIEW_TONES.length] }));
+  return { ...state, list };
 }
 
 function ReviewsSection() {
-  const live = useParentReviews();
-  const list = live.length ? live : reviews;
-  const average = live.length ? live.reduce((sum, r) => sum + r.rating, 0) / live.length : null;
+  const { loaded, google, parents, list } = useReviews();
   const [i, setI] = useState(0);
   const [paused, setPaused] = useState(false);
   const reduce = useReducedMotion();
   useEffect(() => {
-    if (paused || reduce) return undefined;
-    const id = setTimeout(() => setI((v) => (v + 1) % list.length), 5500);
+    if (paused || reduce || list.length < 2) return undefined;
+    const id = setTimeout(() => setI((v) => (v + 1) % list.length), 6500);
     return () => clearTimeout(id);
   }, [i, paused, reduce, list.length]);
 
-  const r = list[i % list.length];
-  const t = PLAY[r.tone];
+  if (!loaded) return null;
+
+  // The headline rating: Google's when there is one, otherwise the parents' own
+  const parentAverage = parents.length ? parents.reduce((s, r) => s + r.rating, 0) / parents.length : null;
+  const badge = google?.rating
+    ? { rating: google.rating, label: `from ${google.count} Google review${google.count === 1 ? '' : 's'}`, href: google.places?.[0]?.url || GOOGLE_SEARCH_URL }
+    : parentAverage
+      ? { rating: Math.round(parentAverage * 10) / 10, label: `from ${parents.length} parent${parents.length === 1 ? '' : 's'}` }
+      : null;
+
+  const r = list.length ? list[i % list.length] : null;
+  const t = r ? PLAY[r.tone] : null;
 
   return (
     <section className="relative overflow-hidden bg-section-warm">
@@ -741,70 +756,110 @@ function ReviewsSection() {
       <div className="section py-10 sm:py-16 relative">
         <SectionTitle eyebrow="From our parents" title="Stories that make us smile" center />
 
-        <div className="text-center mb-6">
-          <div className="inline-flex items-center gap-3 rounded-full bg-white px-5 py-2 ring-1 ring-gold/30"
-               style={{ boxShadow: '0 12px 30px -10px rgba(255, 194, 26,0.5)' }}>
-            <Stars n={average ? Math.round(average) : 5} />
-            <span className="font-display font-extrabold text-xl text-brand-700">{average ? average.toFixed(1) : '4.9'}/5</span>
-            <span className="text-sm text-ink/70">{average ? `from ${live.length} parent${live.length === 1 ? '' : 's'}` : 'Parent Rating'}</span>
-          </div>
-        </div>
-
-        <div
-          className="relative max-w-3xl mx-auto"
-          onMouseEnter={() => setPaused(true)}
-          onMouseLeave={() => setPaused(false)}
-          onFocus={() => setPaused(true)}
-          onBlur={() => setPaused(false)}
-        >
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.figure
-              key={i}
-              className="relative overflow-hidden rounded-4xl p-7 sm:p-10 text-center shadow-premium"
-              style={{ background: t.bg }}
-              initial={{ opacity: 0, y: 16, rotate: -1 }}
-              animate={{ opacity: 1, y: 0, rotate: 0 }}
-              exit={{ opacity: 0, y: -12, rotate: 1 }}
-              transition={{ type: 'spring', stiffness: 220, damping: 24 }}
-              aria-live="polite"
-            >
-              <span aria-hidden="true" className="absolute -top-3 left-4 font-display text-[9rem] leading-none opacity-25" style={{ color: t.solid }}>“</span>
-              <Stars n={r.rating} className="justify-center relative" />
-              <blockquote className="relative text-lg sm:text-xl text-ink mt-3 min-h-[5rem] font-semibold leading-relaxed">{r.text}</blockquote>
-              <figcaption className="relative mt-5 inline-flex items-center gap-3">
-                <span aria-hidden="true" className="w-11 h-11 rounded-full grid place-items-center text-white font-display font-extrabold" style={{ background: t.deep }}>
-                  {r.name[0]}
-                </span>
-                <span className="text-left">
-                  <span className="block font-bold text-ink">{r.name}</span>
-                  <span className="block text-xs font-semibold" style={{ color: t.deep }}>HLL parent</span>
-                </span>
-              </figcaption>
-            </motion.figure>
-          </AnimatePresence>
-
-          <div className="flex justify-center gap-2 mt-6" role="group" aria-label="Choose a review">
-            {list.map((rv, idx) => {
-              const on = idx === i % list.length;
-              const tt = PLAY[rv.tone];
-              return (
-                <button
-                  key={rv.id || rv.name}
-                  type="button"
-                  onClick={() => setI(idx)}
-                  aria-label={`Review from ${rv.name}`}
-                  aria-pressed={on}
-                  className="w-10 h-10 rounded-full grid place-items-center font-display font-extrabold text-sm ring-2 ring-white transition-all"
-                  style={on
-                    ? { background: tt.deep, color: '#fff', transform: 'translateY(-4px) scale(1.1)', boxShadow: '0 10px 20px -8px rgba(15,45,74,0.5)' }
-                    : { background: tt.bg, color: tt.deep }}
-                >
-                  {rv.name[0]}
-                </button>
+        {badge && (
+          <div className="text-center mb-6">
+            {(() => {
+              const inner = (
+                <>
+                  <Stars n={Math.round(badge.rating)} />
+                  <span className="font-display font-extrabold text-xl text-brand-700">{badge.rating.toFixed(1)}/5</span>
+                  <span className="text-sm text-ink/70">{badge.label}</span>
+                </>
               );
-            })}
+              const cls = 'inline-flex items-center gap-3 rounded-full bg-white px-5 py-2 ring-1 ring-gold/30';
+              const style = { boxShadow: '0 12px 30px -10px rgba(255, 194, 26,0.5)' };
+              return badge.href ? (
+                <a href={badge.href} target="_blank" rel="noopener noreferrer" className={`${cls} hover:ring-gold`} style={style}>{inner}</a>
+              ) : (
+                <div className={cls} style={style}>{inner}</div>
+              );
+            })()}
           </div>
-        </div>
+        )}
+
+        {!r ? (
+          <div className="max-w-xl mx-auto rounded-4xl bg-white p-8 text-center shadow-premium">
+            <p className="text-lg font-semibold text-ink">See what families say about Happy Little Leaders on Google.</p>
+            <a href={GOOGLE_SEARCH_URL} target="_blank" rel="noopener noreferrer" className="btn-primary mt-5 inline-flex">
+              Read our Google reviews
+            </a>
+          </div>
+        ) : (
+          <div
+            className="relative max-w-3xl mx-auto"
+            onMouseEnter={() => setPaused(true)}
+            onMouseLeave={() => setPaused(false)}
+            onFocus={() => setPaused(true)}
+            onBlur={() => setPaused(false)}
+          >
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.figure
+                key={r.id || i}
+                className="relative overflow-hidden rounded-4xl p-7 sm:p-10 text-center shadow-premium"
+                style={{ background: t.bg }}
+                initial={{ opacity: 0, y: 16, rotate: -1 }}
+                animate={{ opacity: 1, y: 0, rotate: 0 }}
+                exit={{ opacity: 0, y: -12, rotate: 1 }}
+                transition={{ type: 'spring', stiffness: 220, damping: 24 }}
+                aria-live="polite"
+              >
+                <span aria-hidden="true" className="absolute -top-3 left-4 font-display text-[9rem] leading-none opacity-25" style={{ color: t.solid }}>“</span>
+                <Stars n={r.rating} className="justify-center relative" />
+                <blockquote className="relative text-lg sm:text-xl text-ink mt-3 min-h-[5rem] font-semibold leading-relaxed">{clip(r.text)}</blockquote>
+                <figcaption className="relative mt-5 inline-flex items-center gap-3">
+                  <span aria-hidden="true" className="w-11 h-11 rounded-full grid place-items-center text-white font-display font-extrabold" style={{ background: t.deep }}>
+                    {r.name[0]}
+                  </span>
+                  <span className="text-left">
+                    {r.source === 'google' && r.authorUrl ? (
+                      <a href={r.authorUrl} target="_blank" rel="noopener noreferrer" className="block font-bold text-ink hover:underline">{r.name}</a>
+                    ) : (
+                      <span className="block font-bold text-ink">{r.name}</span>
+                    )}
+                    <span className="block text-xs font-semibold" style={{ color: t.deep }}>
+                      {r.source === 'google' ? (
+                        <>
+                          Google review{r.when ? ` · ${r.when}` : ''} ·{' '}
+                          <a href={r.url} target="_blank" rel="noopener noreferrer" className="underline">Read on Google</a>
+                        </>
+                      ) : 'HLL parent'}
+                    </span>
+                  </span>
+                </figcaption>
+              </motion.figure>
+            </AnimatePresence>
+
+            {list.length > 1 && (
+              <div className="flex flex-wrap justify-center gap-2 mt-6" role="group" aria-label="Choose a review">
+                {list.map((rv, idx) => {
+                  const on = idx === i % list.length;
+                  const tt = PLAY[rv.tone];
+                  return (
+                    <button
+                      key={rv.id || idx}
+                      type="button"
+                      onClick={() => setI(idx)}
+                      aria-label={`Review from ${rv.name}`}
+                      aria-pressed={on}
+                      className="w-10 h-10 rounded-full grid place-items-center font-display font-extrabold text-sm ring-2 ring-white transition-all"
+                      style={on
+                        ? { background: tt.deep, color: '#fff', transform: 'translateY(-4px) scale(1.1)', boxShadow: '0 10px 20px -8px rgba(15,45,74,0.5)' }
+                        : { background: tt.bg, color: tt.deep }}
+                    >
+                      {rv.name[0]}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            {google && (
+              <p className="mt-4 text-center text-xs text-ink/60">
+                Reviews from Google.{' '}
+                <a href={google.places?.[0]?.url || GOOGLE_SEARCH_URL} target="_blank" rel="noopener noreferrer" className="underline">See all on Google Maps</a>
+              </p>
+            )}
+          </div>
+        )}
       </div>
     </section>
   );

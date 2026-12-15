@@ -2,11 +2,19 @@ const router = require('express').Router();
 const Testimonial = require('../models/Testimonial');
 const { requireAuth, requireRole } = require('../middleware/auth');
 const { schemas, validate, wrap } = require('../lib/validate');
+const { googleReviews } = require('../lib/googleReviews');
 
 // Public: approved reviews only, with nothing that identifies the account
 router.get('/', wrap(async (_req, res) => {
   const items = await Testimonial.find({ status: 'approved' }).sort({ updatedAt: -1 }).limit(30);
   res.json(items.map((t) => ({ id: t._id, name: t.displayName, text: t.text, rating: t.rating })));
+}));
+
+// Public: the school's Google rating and latest Google reviews (cached on the server)
+router.get('/google', wrap(async (_req, res) => {
+  const data = await googleReviews();
+  res.set('Cache-Control', 'public, max-age=900');
+  res.json(data);
 }));
 
 // Admin: everything, for approving
