@@ -258,16 +258,16 @@ export default function Gallery() {
                       </motion.span>
                     </span>
 
-                    <span className={`relative block overflow-hidden rounded-sm bg-gold-100 ${p.tall ? 'aspect-[3/4] sm:aspect-auto sm:flex-1 sm:min-h-0' : 'aspect-[4/3]'}`}>
+                    <span className={`relative block overflow-hidden rounded-sm bg-gold-100 ${p.tall ? 'aspect-[3/4]' : 'aspect-[4/3]'}`}>
                       <img
                         src={p.src}
                         alt={p.label}
                         loading="lazy"
                         decoding="async"
-                        className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-110"
+                        className={`absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-110 ${p.tall ? 'object-[46%_50%]' : ''}`}
                       />
                     </span>
-                    <span className="flex items-center gap-1.5 px-1 py-2 sm:py-2.5 font-display font-bold text-xs sm:text-sm text-ink min-w-0">
+                    <span className={`flex items-center gap-1.5 px-1 py-2 sm:py-2.5 font-display font-bold text-xs sm:text-sm text-ink min-w-0 ${p.tall ? 'flex-1' : ''}`}>
                       <span aria-hidden="true">{CATEGORY_ICON[p.category]}</span>
                       <span className="truncate">{p.label}</span>
                     </span>
