@@ -294,7 +294,7 @@ describe('principal activity page', () => {
 
     const { body } = await admin.get('/api/activity?days=7').expect(200);
     const priya = body.teachers.find((x) => x.name === 'Ms Priya');
-    assert.deepEqual(priya.counts, { login: 1, attendance: 1, report: 1, announcement: 1 });
+    assert.deepEqual(priya.counts, { login: 1, attendance: 1, report: 1, announcement: 1, diary: 0 });
     assert.equal(priya.activeDays, 1);
     assert.ok(priya.lastLoginAt && priya.lastActiveAt);
     const idle = body.teachers.find((x) => x.name === 'Mr Idle');

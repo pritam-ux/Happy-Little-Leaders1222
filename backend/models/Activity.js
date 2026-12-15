@@ -6,10 +6,10 @@ const mongoose = require('mongoose');
 const activitySchema = new mongoose.Schema(
   {
     actor: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-    action: { type: String, enum: ['login', 'attendance', 'report', 'announcement'], required: true },
+    action: { type: String, enum: ['login', 'attendance', 'report', 'announcement', 'diary'], required: true },
     classroom: { type: String, maxlength: 40 },
     studentId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
-    // Short description: attendance status, report term, announcement title
+    // Short description: attendance status, report term, announcement title, diary day
     detail: { type: String, maxlength: 140 },
   },
   { timestamps: { createdAt: true, updatedAt: false } }

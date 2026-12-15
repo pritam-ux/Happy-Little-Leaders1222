@@ -11,6 +11,7 @@ const ACTIONS = {
   attendance: { label: 'Attendance', icon: '✅', color: '#FF6A00' },
   report: { label: 'Reports', icon: '📝', color: '#FFC21A' },
   announcement: { label: 'Announcements', icon: '📣', color: '#2BA88C' },
+  diary: { label: 'Diary', icon: '📔', color: '#7B5CE6' },
 };
 const ACTION_KEYS = Object.keys(ACTIONS);
 
@@ -60,6 +61,10 @@ function describe(e) {
       return `wrote ${e.detail ? `a ${e.detail}` : 'a'} report for ${e.student || 'a child'}`;
     case 'announcement':
       return `posted “${e.detail || 'an announcement'}”`;
+    case 'diary': {
+      const m = /^(Wrote|Updated) the diary for (\d{4}-\d{2}-\d{2})$/.exec(e.detail || '');
+      return m ? `${m[1] === 'Wrote' ? 'wrote' : 'updated'} the class diary for ${formatDay(m[2])}` : 'wrote the class diary';
+    }
     default:
       return e.action;
   }
@@ -189,7 +194,7 @@ export default function PrincipalDashboard() {
                             />
                           </div>
                         </div>
-                        <dl className="mt-3 grid grid-cols-2 gap-2 text-center sm:grid-cols-4">
+                        <dl className="mt-3 grid grid-cols-3 gap-2 text-center sm:grid-cols-5">
                           {ACTION_KEYS.map((k) => (
                             <div key={k} className="rounded-xl bg-gold-50 px-1 py-2">
                               <dt className="truncate text-[11px] font-semibold text-ink/70">{ACTIONS[k].label}</dt>
@@ -220,7 +225,7 @@ export default function PrincipalDashboard() {
               action={teacherId && <button onClick={() => setTeacherId('')} className="text-sm font-bold text-brand-600 hover:underline">Show everyone</button>}
             >
               {feed.length === 0 ? (
-                <Empty>Nothing in the last {days} days. Sign-ins, attendance, reports and announcements appear here as teachers use the site.</Empty>
+                <Empty>Nothing in the last {days} days. Sign-ins, attendance, diary days, reports and announcements appear here as teachers use the site.</Empty>
               ) : (
                 <div className="space-y-5">
                   {feedByDay.map(([day, items]) => (
@@ -254,10 +259,83 @@ export default function PrincipalDashboard() {
                 </div>
               )}
             </Panel>
+
+            <WeeklySummary />
           </div>
         )}
       </div>
     </section>
+  );
+}
+
+/**
+ * The weekly summary email: preview it here exactly as it will arrive, and
+ * send it now. It also goes out by itself every Monday morning once the
+ * server has email settings.
+ */
+function WeeklySummary() {
+  const [digest, setDigest] = useState(null);
+  const [state, setState] = useState({ busy: false, msg: null, ok: true });
+
+  async function preview() {
+    setState({ busy: true, msg: null, ok: true });
+    try {
+      setDigest(await api('/activity/digest', { auth: true }));
+      setState({ busy: false, msg: null, ok: true });
+    } catch (err) {
+      setState({ busy: false, msg: err.message, ok: false });
+    }
+  }
+
+  async function send() {
+    setState({ busy: true, msg: null, ok: true });
+    try {
+      const res = await api('/activity/digest/send', { method: 'POST', auth: true });
+      setState({ busy: false, ok: true, msg: `Sent to ${res.to.join(', ')}.` });
+    } catch (err) {
+      setState({ busy: false, ok: false, msg: err.message });
+    }
+  }
+
+  return (
+    <Panel
+      title="Weekly summary email"
+      icon="✉️"
+      className="lg:col-span-5"
+      action={!digest && (
+        <button onClick={preview} disabled={state.busy} className="text-sm font-bold text-brand-600 hover:underline disabled:opacity-50">
+          {state.busy ? 'Loading…' : 'Preview this week'}
+        </button>
+      )}
+    >
+      {!digest ? (
+        <p className="text-sm text-ink/75">
+          Every Monday morning the principal gets one email with the past week: what each teacher did, attendance, new
+          admission enquiries, fees overdue and the dates coming up.
+        </p>
+      ) : (
+        <div className="space-y-3">
+          <p className="text-sm text-ink/75">
+            {digest.emailReady
+              ? <>Goes to <b>{digest.recipients.join(', ') || 'no one yet'}</b> every Monday from 8 am.</>
+              : 'Email is not set up on the server yet, so this is a preview only. Once SMTP settings are added, it goes out every Monday from 8 am.'}
+          </p>
+          <iframe
+            title="Weekly summary preview"
+            sandbox=""
+            srcDoc={digest.html}
+            className="h-[28rem] w-full rounded-2xl border-2 border-ink/10 bg-white"
+          />
+          <div className="flex flex-wrap items-center gap-3">
+            <button onClick={send} disabled={state.busy || !digest.emailReady} className="btn-cool disabled:opacity-50">
+              {state.busy ? 'Sending…' : 'Email it now'}
+            </button>
+            <button onClick={preview} disabled={state.busy} className="btn-ghost">Refresh</button>
+          </div>
+        </div>
+      )}
+      {state.msg && <p role="status" className={`mt-3 text-sm font-semibold ${state.ok ? 'text-emerald-700' : 'text-red-700'}`}>{state.msg}</p>}
+    </Panel>
   );
 }
 

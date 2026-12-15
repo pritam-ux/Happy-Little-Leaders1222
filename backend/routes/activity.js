@@ -4,8 +4,10 @@ const Activity = require('../models/Activity');
 const User = require('../models/User');
 const { requireAuth, requireRole } = require('../middleware/auth');
 const { schemas, validate, wrap } = require('../lib/validate');
+const { buildDigest, renderDigest, sendDigest, digestRecipients } = require('../lib/digest');
+const { mailReady } = require('../lib/mailer');
 
-const ACTIONS = ['login', 'attendance', 'report', 'announcement'];
+const ACTIONS = ['login', 'attendance', 'report', 'announcement', 'diary'];
 const dayKey = (d) => new Date(d).toISOString().slice(0, 10);
 const emptyCounts = () => Object.fromEntries(ACTIONS.map((a) => [a, 0]));
 
@@ -86,6 +88,22 @@ router.get('/', requireAuth, requireRole('admin'), validate(schemas.activityQuer
       student: e.studentId ? childOf.get(String(e.studentId)) || null : null,
     })),
   });
+}));
+
+// The weekly summary: preview it, or email it now
+router.get('/digest', requireAuth, requireRole('admin'), wrap(async (_req, res) => {
+  const data = await buildDigest();
+  res.json({ ...data, ...renderDigest(data), recipients: await digestRecipients(), emailReady: mailReady() });
+}));
+
+router.post('/digest/send', requireAuth, requireRole('admin'), wrap(async (_req, res) => {
+  if (!mailReady()) return res.status(503).json({ message: 'Email is not set up on the server yet. Add the SMTP settings first.' });
+  try {
+    return res.json({ ok: true, ...(await sendDigest()) });
+  } catch (err) {
+    console.error('Summary email failed:', err.message);
+    return res.status(502).json({ message: 'The email could not be sent. Check the SMTP settings and try again.' });
+  }
 }));
 
 module.exports = router;

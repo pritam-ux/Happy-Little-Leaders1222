@@ -1,12 +1,39 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useAnimationControls, useReducedMotion } from 'framer-motion';
 import { GALLERY_CATEGORIES, GALLERY_PHOTOS } from '../lib/images.js';
+import { api, apiUrl } from '../api.js';
 import { PLAY } from '../lib/palette.js';
 import { Blob, Sparkle, GradientStripe } from '../components/Decor.jsx';
 
 const CATEGORY_TONE = { All: 'tangerine', 'Rainy Day': 'sky', 'Flag Day': 'mint', 'Our Teachers': 'berry' };
 const CATEGORY_ICON = { All: '✨', 'Rainy Day': '☔', 'Flag Day': '🎏', 'Our Teachers': '🍎' };
+// Albums the school adds from the dashboard take the next colour in turn
+const EXTRA_TONES = ['grape', 'sun', 'tangerine', 'sky', 'mint', 'berry'];
+const toneOf = (c, all = []) => CATEGORY_TONE[c] || EXTRA_TONES[Math.max(0, all.indexOf(c) - GALLERY_CATEGORIES.length) % EXTRA_TONES.length];
+const iconOf = (c) => CATEGORY_ICON[c] || '📷';
+
+// Photos uploaded from the admin dashboard, shaped like the built-in ones.
+// Numeric ids from 1000 keep the per-photo tilt and pin/tape choice stable.
+function useUploadedPhotos() {
+  const [photos, setPhotos] = useState([]);
+  useEffect(() => {
+    api('/photos')
+      .then((list) =>
+        setPhotos(
+          [...list].reverse().map((p, i) => ({
+            id: 1000 + i,
+            src: apiUrl(p.src),
+            category: p.category,
+            label: p.label || p.category,
+            tall: Boolean(p.width && p.height && p.height > p.width * 1.1),
+          }))
+        )
+      )
+      .catch(() => {}); // the built-in photos still show
+  }, []);
+  return photos;
+}
 
 const SPRING = { type: 'spring', stiffness: 260, damping: 26 };
 
@@ -61,6 +88,13 @@ const BOARD_STYLE = {
 };
 
 export default function Gallery() {
+  const uploaded = useUploadedPhotos();
+  // Newest uploads first, then the school's own set
+  const allPhotos = useMemo(() => [...[...uploaded].reverse(), ...GALLERY_PHOTOS], [uploaded]);
+  const categories = useMemo(
+    () => [...GALLERY_CATEGORIES, ...[...new Set(uploaded.map((p) => p.category))].filter((c) => !GALLERY_CATEGORIES.includes(c))],
+    [uploaded]
+  );
   const [category, setCategory] = useState('All');
   const [activeId, setActiveId] = useState(null);
   const tabId = useId();
@@ -78,7 +112,7 @@ export default function Gallery() {
     board.start({ y: [0, 4, -1, 0], transition: { duration: 0.45, delay: 0.3, ease: 'easeOut' } });
   }, [category, reduce, board]);
 
-  const photos = category === 'All' ? GALLERY_PHOTOS : GALLERY_PHOTOS.filter((p) => p.category === category);
+  const photos = category === 'All' ? allPhotos : allPhotos.filter((p) => p.category === category);
   const index = photos.findIndex((p) => p.id === activeId);
   const active = index >= 0 ? photos[index] : null;
 
@@ -129,12 +163,12 @@ export default function Gallery() {
             </p>
           </div>
           <ul className="grid grid-cols-3 gap-3" aria-label="Gallery at a glance">
-            {GALLERY_CATEGORIES.filter((c) => c !== 'All').map((c) => {
-              const t = PLAY[CATEGORY_TONE[c]];
-              const n = GALLERY_PHOTOS.filter((p) => p.category === c).length;
+            {categories.filter((c) => c !== 'All').map((c) => {
+              const t = PLAY[toneOf(c, categories)];
+              const n = allPhotos.filter((p) => p.category === c).length;
               return (
                 <li key={c} className="rounded-3xl p-4 text-center" style={{ background: t.bg }}>
-                  <div className="text-2xl" aria-hidden="true">{CATEGORY_ICON[c]}</div>
+                  <div className="text-2xl" aria-hidden="true">{iconOf(c)}</div>
                   <div className="font-display font-extrabold text-3xl leading-none mt-1 tabular-nums" style={{ color: t.deep }}>{n}</div>
                   <div className="text-xs font-bold mt-1 text-ink/75">{c}</div>
                 </li>
@@ -147,10 +181,10 @@ export default function Gallery() {
       <section className="section pt-8 pb-16" data-no-reveal>
         <div className="mb-6 flex flex-wrap items-center gap-2">
           <div className="flex flex-wrap gap-2" role="tablist" aria-label="Photo categories">
-            {GALLERY_CATEGORIES.map((c) => {
+            {categories.map((c) => {
               const selected = c === category;
-              const t = PLAY[CATEGORY_TONE[c]];
-              const count = c === 'All' ? GALLERY_PHOTOS.length : GALLERY_PHOTOS.filter((p) => p.category === c).length;
+              const t = PLAY[toneOf(c, categories)];
+              const count = c === 'All' ? allPhotos.length : allPhotos.filter((p) => p.category === c).length;
               return (
                 <button
                   key={c}
@@ -173,7 +207,7 @@ export default function Gallery() {
                     />
                   )}
                   <span className="relative inline-flex items-center gap-1.5">
-                    <span aria-hidden="true">{CATEGORY_ICON[c]}</span>
+                    <span aria-hidden="true">{iconOf(c)}</span>
                     {c}
                     <span
                       className="ml-0.5 font-sans text-xs font-bold rounded-full px-1.5 py-0.5"
@@ -207,7 +241,7 @@ export default function Gallery() {
           <div className="absolute top-3 left-1/2 -translate-x-1/2 z-10 whitespace-nowrap" aria-live="polite">
             <span className="inline-flex items-center gap-2 rounded-md bg-white px-3 py-1 font-display font-bold text-sm text-ink shadow-soft -rotate-1">
               <span aria-hidden="true">📌</span> {category === 'All' ? 'Everything' : category}
-              <span className="font-sans text-xs font-bold rounded-full px-1.5 py-0.5" style={{ background: PLAY[CATEGORY_TONE[category]].bg, color: PLAY[CATEGORY_TONE[category]].deep }}>
+              <span className="font-sans text-xs font-bold rounded-full px-1.5 py-0.5" style={{ background: PLAY[toneOf(category, categories)].bg, color: PLAY[toneOf(category, categories)].deep }}>
                 {photos.length}
               </span>
             </span>
@@ -216,7 +250,7 @@ export default function Gallery() {
           <motion.div layout className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-4 gap-y-6 sm:gap-x-6 sm:gap-y-8 grid-flow-dense">
             <AnimatePresence mode="popLayout">
               {photos.map((p, i) => {
-                const t = PLAY[CATEGORY_TONE[p.category]];
+                const t = PLAY[toneOf(p.category, categories)];
                 const c = { rot: tilt(p.id), delay: Math.min(i * 0.045, 0.7), i, reduce };
                 const taped = p.id % 3 === 0;
                 return (
@@ -268,7 +302,7 @@ export default function Gallery() {
                       />
                     </span>
                     <span className={`flex items-center gap-1.5 px-1 py-2 sm:py-2.5 font-display font-bold text-xs sm:text-sm text-ink min-w-0 ${p.tall ? 'flex-1' : ''}`}>
-                      <span aria-hidden="true">{CATEGORY_ICON[p.category]}</span>
+                      <span aria-hidden="true">{iconOf(p.category)}</span>
                       <span className="truncate">{p.label}</span>
                     </span>
                   </motion.button>

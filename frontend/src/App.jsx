@@ -6,6 +6,7 @@ import Programs from './pages/Programs.jsx';
 import Admissions from './pages/Admissions.jsx';
 import Gallery from './pages/Gallery.jsx';
 import Contact from './pages/Contact.jsx';
+import Calendar from './pages/Calendar.jsx';
 import Login from './pages/Login.jsx';
 import ParentDashboard from './pages/ParentDashboard.jsx';
 import TeacherDashboard from './pages/TeacherDashboard.jsx';
@@ -24,6 +25,7 @@ export default function App() {
         <Route path="/admissions" element={<Admissions />} />
         <Route path="/gallery" element={<Gallery />} />
         <Route path="/contact" element={<Contact />} />
+        <Route path="/calendar" element={<Calendar />} />
         <Route path="/login" element={<Login />} />
         <Route
           path="/dashboard-parent"

@@ -21,4 +21,6 @@ module.exports = {
   register: make(60, 20, 'Too many new accounts from this network. Please try again later.'),
   // Public forms (enquiry, visit, newsletter): stops a script flooding the school's inbox
   forms: make(60, 60, 'Too many submissions. Please call us instead, or try again later.'),
+  // Photo uploads from the dashboards
+  uploads: make(60, 120, 'Too many photos uploaded in the last hour. Please try again later.'),
 };

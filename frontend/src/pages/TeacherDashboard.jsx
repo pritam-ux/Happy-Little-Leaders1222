@@ -1,13 +1,15 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../api.js';
 import { AccountHero, Panel, Tabs, formatDay, initials } from '../components/AccountUI.jsx';
+import DiaryEditor from '../components/family/DiaryEditor.jsx';
+import { todayKey } from '../components/family/Diary.jsx';
 
 const TABS = [
   { id: 'attendance', label: '📅 Mark attendance', gradient: 'linear-gradient(135deg, #FF6A00 0%, #FF8F1F 100%)' },
   { id: 'announcement', label: '📣 Post announcement', gradient: 'linear-gradient(135deg, #FFB000 0%, #F25C00 100%)' },
-  { id: 'updates', label: '✏️ Class updates', gradient: 'linear-gradient(135deg, #FFC21A 0%, #FF8F1F 100%)' },
+  { id: 'diary', label: '📔 Daily diary', gradient: 'linear-gradient(135deg, #FFC21A 0%, #FF8F1F 100%)' },
 ];
 
 export default function TeacherDashboard() {
@@ -22,10 +24,10 @@ export default function TeacherDashboard() {
     api('/announcements', { auth: true }).then(setAnnouncements).catch(() => {});
   }, []);
 
-  // Class updates live in this browser; recount when coming back from that tab
-  const updates = useMemo(() => loadUpdates(), [tab]);
-  const today = new Date().toISOString().slice(0, 10);
-  const updatesToday = updates.filter((u) => (u.createdAt || u.date || '').slice(0, 10) === today).length;
+  const [diary, setDiary] = useState([]);
+  const loadDiary = useCallback(() => api('/diary', { auth: true }).then(setDiary).catch(() => {}), []);
+  useEffect(() => { loadDiary(); }, [loadDiary]);
+  const wroteToday = diary.some((d) => d.date === todayKey());
   const latestNews = [...announcements].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))[0];
 
   return (
@@ -40,7 +42,7 @@ export default function TeacherDashboard() {
           ]}
           stats={[
             { label: 'Children on your register', value: students.length, icon: '🧒', hint: user?.classroom || 'your class' },
-            { label: 'Class updates posted', value: updates.length, icon: '✏️', hint: updatesToday ? `${updatesToday} today` : 'none yet today' },
+            { label: 'Diary days, last 30', value: diary.length, icon: '📔', hint: wroteToday ? 'today is written' : 'today not written yet' },
             { label: 'School announcements', value: announcements.length, icon: '📣', hint: latestNews ? `latest ${formatDay(latestNews.createdAt, { day: 'numeric', month: 'short' })}` : 'none yet' },
             { label: 'Register for', value: formatDay(new Date(), { day: 'numeric', month: 'short' }), icon: '📅', hint: formatDay(new Date(), { weekday: 'long' }) },
           ]}
@@ -84,7 +86,7 @@ export default function TeacherDashboard() {
           >
             {tab === 'attendance' && <AttendanceTab gradient={active.gradient} />}
             {tab === 'announcement' && <AnnouncementTab gradient={active.gradient} />}
-            {tab === 'updates' && <UpdatesTab />}
+            {tab === 'diary' && <DiaryEditor entries={diary} reload={loadDiary} classroom={user?.classroom} />}
           </motion.div>
         </AnimatePresence>
       </div>
@@ -233,234 +235,6 @@ function AnnouncementTab() {
               </li>
             ))}
           </ul>
-        )}
-      </div>
-    </div>
-  );
-}
-
-const UPDATES_STORE = 'hll_class_updates';
-
-const CATEGORY_OPTIONS = [
-  { key: 'theme', label: "Today's Theme", emoji: '🎨', gradient: 'linear-gradient(135deg, #FF6A00 0%, #FF8F1F 100%)' },
-  { key: 'story', label: 'Storytime', emoji: '📖', gradient: 'linear-gradient(135deg, #FFB000 0%, #F25C00 100%)' },
-  { key: 'music', label: 'Music & Dance', emoji: '🎵', gradient: 'linear-gradient(135deg, #FFC21A 0%, #FF8F1F 100%)' },
-  { key: 'art', label: 'Art & Craft', emoji: '🖌️', gradient: 'linear-gradient(135deg, #FF8F1F 0%, #FFC21A 100%)' },
-  { key: 'outdoor', label: 'Outdoor Play', emoji: '🌳', gradient: 'linear-gradient(135deg, #FFD23F 0%, #FFB000 100%)' },
-  { key: 'snack', label: 'Snack / Meal', emoji: '🍎', gradient: 'linear-gradient(135deg, #FF6A00 0%, #FFC21A 100%)' },
-  { key: 'note', label: 'Note to Parents', emoji: '📝', gradient: 'linear-gradient(135deg, #F25C00 0%, #FF6A00 100%)' },
-];
-
-function loadUpdates() {
-  try { return JSON.parse(localStorage.getItem(UPDATES_STORE) || '[]'); } catch { return []; }
-}
-function saveUpdates(list) {
-  try { localStorage.setItem(UPDATES_STORE, JSON.stringify(list)); } catch {}
-}
-
-function UpdatesTab() {
-  const [items, setItems] = useState(loadUpdates);
-  const [form, setForm] = useState({ title: '', body: '', category: 'theme', startTime: '', endTime: '' });
-  const [editingId, setEditingId] = useState(null);
-  const [msg, setMsg] = useState(null);
-
-  function formatTimeRange(start, end) {
-    if (!start && !end) return '';
-    if (start && end) return `${start} – ${end}`;
-    return start || end;
-  }
-
-  function persist(list) {
-    setItems(list);
-    saveUpdates(list);
-  }
-
-  function submit(e) {
-    e.preventDefault();
-    setMsg(null);
-    if (!form.title.trim()) { setMsg({ ok: false, msg: 'Title is required' }); return; }
-    if (editingId) {
-      const updated = items.map((it) => it.id === editingId ? { ...it, ...form, updatedAt: new Date().toISOString() } : it);
-      persist(updated);
-      setMsg({ ok: true, msg: 'Update saved' });
-    } else {
-      const entry = { id: `cu-${Date.now()}-${Math.floor(Math.random() * 1000)}`, ...form, createdAt: new Date().toISOString() };
-      persist([entry, ...items]);
-      setMsg({ ok: true, msg: 'Update posted to parents' });
-    }
-    setForm({ title: '', body: '', category: 'theme', startTime: '', endTime: '' });
-    setEditingId(null);
-  }
-
-  function edit(it) {
-    setEditingId(it.id);
-    setForm({
-      title: it.title,
-      body: it.body || '',
-      category: it.category || 'note',
-      startTime: it.startTime || '',
-      endTime: it.endTime || '',
-    });
-    setMsg(null);
-  }
-
-  function cancelEdit() {
-    setEditingId(null);
-    setForm({ title: '', body: '', category: 'theme', startTime: '', endTime: '' });
-  }
-
-  function remove(id) {
-    persist(items.filter((it) => it.id !== id));
-  }
-
-  function clearAll() {
-    persist([]);
-  }
-
-  const activeCat = CATEGORY_OPTIONS.find((c) => c.key === form.category) || CATEGORY_OPTIONS[0];
-
-  return (
-    <div className="grid lg:grid-cols-5 gap-6">
-      <form onSubmit={submit} className="premium-card space-y-3 lg:col-span-2">
-        <h3 className="heading text-lg flex items-center gap-2">
-          <span>{editingId ? '✏️' : '➕'}</span> {editingId ? 'Edit class update' : 'New class update'}
-        </h3>
-
-        <div>
-          <label className="label">Category</label>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-            {CATEGORY_OPTIONS.map((c) => (
-              <button
-                type="button"
-                key={c.key}
-                onClick={() => setForm({ ...form, category: c.key })}
-                className={`rounded-xl p-2 text-left text-xs font-bold transition ${form.category === c.key ? 'text-white' : 'bg-white border border-ink/10 text-ink/80 hover:border-teal/40'}`}
-                style={form.category === c.key ? { background: c.gradient, boxShadow: '0 10px 24px -10px rgba(15, 45, 74,0.35)' } : undefined}
-              >
-                <span className="text-base mr-1">{c.emoji}</span>
-                {c.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div>
-          <label className="label">Title</label>
-          <input
-            className="input"
-            placeholder="e.g. Today's Theme: Colors"
-            required
-            value={form.title}
-            onChange={(e) => setForm({ ...form, title: e.target.value })}
-          />
-        </div>
-
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="label">Start time</label>
-            <input
-              type="time"
-              className="input"
-              value={form.startTime}
-              onChange={(e) => setForm({ ...form, startTime: e.target.value })}
-            />
-          </div>
-          <div>
-            <label className="label">End time</label>
-            <input
-              type="time"
-              className="input"
-              value={form.endTime}
-              onChange={(e) => setForm({ ...form, endTime: e.target.value })}
-            />
-          </div>
-        </div>
-
-        <div>
-          <label className="label">Details (optional)</label>
-          <textarea
-            className="input min-h-[110px]"
-            placeholder="Add a short note for parents…"
-            value={form.body}
-            onChange={(e) => setForm({ ...form, body: e.target.value })}
-          />
-        </div>
-
-        <div className="rounded-2xl p-4 text-white"
-             style={{ background: activeCat.gradient, boxShadow: '0 18px 40px -16px rgba(15, 45, 74,0.35)' }}>
-          <div className="flex items-start justify-between gap-2">
-            <div className="text-xs font-bold uppercase opacity-90 flex items-center gap-1">
-              {activeCat.emoji} {activeCat.label}
-            </div>
-            {(form.startTime || form.endTime) && (
-              <div className="px-2 py-0.5 rounded-full bg-white/25 text-[10px] font-bold backdrop-blur whitespace-nowrap">
-                🕒 {formatTimeRange(form.startTime, form.endTime)}
-              </div>
-            )}
-          </div>
-          <div className="font-display font-extrabold text-lg leading-tight mt-1">
-            {form.title || 'Preview title'}
-          </div>
-          {form.body && <div className="text-sm opacity-95 mt-1">{form.body}</div>}
-        </div>
-
-        <div className="flex gap-2">
-          <button className="btn-cool flex-1">{editingId ? 'Save changes' : 'Post update'}</button>
-          {editingId && <button type="button" onClick={cancelEdit} className="btn-ghost">Cancel</button>}
-        </div>
-        {msg && <p className={`text-sm ${msg.ok ? 'text-emerald-700' : 'text-red-600'}`}>{msg.msg}</p>}
-      </form>
-
-      <div className="premium-card lg:col-span-3">
-        <div className="flex items-center justify-between gap-3 mb-3">
-          <h3 className="heading text-lg flex items-center gap-2"><span>📌</span> Posted updates</h3>
-          {items.length > 0 && (
-            <button onClick={clearAll} className="text-xs font-bold text-red-500 hover:text-red-700">Clear all</button>
-          )}
-        </div>
-        {items.length === 0 ? (
-          <p className="text-ink/70 text-sm">Nothing posted yet. Use the form on the left to share today's activities with parents.</p>
-        ) : (
-          <div className="grid sm:grid-cols-2 gap-3">
-            {items.map((it) => {
-              const cat = CATEGORY_OPTIONS.find((c) => c.key === it.category) || CATEGORY_OPTIONS[CATEGORY_OPTIONS.length - 1];
-              return (
-                <div key={it.id} className="relative rounded-2xl p-4 text-white hover-lift"
-                     style={{ background: cat.gradient, boxShadow: '0 18px 40px -16px rgba(15, 45, 74,0.35)' }}>
-                  <div className="flex items-start justify-between gap-2 pr-16">
-                    <div className="text-xs font-bold uppercase opacity-90 flex items-center gap-1">
-                      {cat.emoji} {cat.label}
-                    </div>
-                    {(it.startTime || it.endTime) && (
-                      <div className="px-2 py-0.5 rounded-full bg-white/25 text-[10px] font-bold backdrop-blur whitespace-nowrap">
-                        🕒 {formatTimeRange(it.startTime, it.endTime)}
-                      </div>
-                    )}
-                  </div>
-                  <div className="font-display font-extrabold text-lg leading-tight mt-1">{it.title}</div>
-                  {it.body && <div className="text-sm opacity-95 mt-1">{it.body}</div>}
-                  <div className="text-[10px] opacity-80 mt-3">
-                    {new Date(it.updatedAt || it.createdAt).toLocaleString()}
-                    {it.updatedAt && <span className="ml-1">· edited</span>}
-                  </div>
-                  <div className="absolute top-2 right-2 flex gap-1">
-                    <button
-                      type="button"
-                      onClick={() => edit(it)}
-                      className="w-7 h-7 rounded-full bg-white/25 hover:bg-white/40 grid place-items-center text-xs"
-                      aria-label="Edit update"
-                    >✏️</button>
-                    <button
-                      type="button"
-                      onClick={() => remove(it.id)}
-                      className="w-7 h-7 rounded-full bg-white/25 hover:bg-white/40 grid place-items-center text-xs"
-                      aria-label="Delete update"
-                    >🗑</button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
         )}
       </div>
     </div>

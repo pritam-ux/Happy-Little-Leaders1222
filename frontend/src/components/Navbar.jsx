@@ -10,6 +10,7 @@ const links = [
   { to: '/programs', label: 'Programs' },
   { to: '/admissions', label: 'Admissions' },
   { to: '/gallery', label: 'Gallery' },
+  { to: '/calendar', label: 'Calendar' },
   { to: '/contact', label: 'Contact' },
 ];
 

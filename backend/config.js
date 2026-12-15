@@ -74,4 +74,15 @@ module.exports = {
   teacherEmail: env.TEACHER_EMAIL || '',
   teacherPassword: env.TEACHER_PASSWORD || '',
   teacherClassroom: env.TEACHER_CLASSROOM || '',
+  // Outgoing email, for the principal's weekly summary. Optional: without it, nothing is emailed.
+  smtp: {
+    host: env.SMTP_HOST || '',
+    port: Number(env.SMTP_PORT) || 465,
+    user: env.SMTP_USER || '',
+    pass: env.SMTP_PASS || '',
+    from: env.MAIL_FROM || '',
+  },
+  // Who gets the summary (comma list); empty = every admin account
+  digestTo: (env.DIGEST_TO || '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean),
+  digestWeekly: env.DIGEST_WEEKLY !== 'false',
 };

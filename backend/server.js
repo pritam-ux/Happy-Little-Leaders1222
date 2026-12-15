@@ -1,6 +1,8 @@
 const config = require('./config'); // validates the environment first; throws on unsafe production settings
 const app = require('./app');
 const db = require('./db');
+const { startDigestSchedule } = require('./lib/digest');
+const { startCleanupSchedule } = require('./lib/cleanup');
 
 (async () => {
   try {
@@ -11,6 +13,8 @@ const db = require('./db');
     process.exit(1);
   }
   const server = app.listen(config.port, () => console.log(`API listening on port ${config.port}`));
+  startDigestSchedule();
+  startCleanupSchedule();
 
   // Finish in-flight requests before the platform restarts or redeploys us
   const shutdown = (signal) => {

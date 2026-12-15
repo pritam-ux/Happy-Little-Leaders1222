@@ -28,6 +28,7 @@ import {
   TOUR_VIDEO_ID,
 } from '../lib/images.js';
 import { PLAY } from '../lib/palette.js';
+import { api } from '../api.js';
 
 const stats = [
   { value: 50, suffix: '+', label: 'Happy Students', tone: 'brand' },
@@ -703,17 +704,33 @@ function SafetySection() {
   );
 }
 
+// Reviews parents write from their dashboard, once the school approves them.
+// Until there are any, the sample reviews above are shown.
+const REVIEW_TONES = ['berry', 'sky', 'grape', 'mint', 'sun', 'tangerine'];
+function useParentReviews() {
+  const [live, setLive] = useState([]);
+  useEffect(() => {
+    api('/testimonials')
+      .then((list) => setLive(list.map((r, n) => ({ ...r, tone: REVIEW_TONES[n % REVIEW_TONES.length] }))))
+      .catch(() => {});
+  }, []);
+  return live;
+}
+
 function ReviewsSection() {
+  const live = useParentReviews();
+  const list = live.length ? live : reviews;
+  const average = live.length ? live.reduce((sum, r) => sum + r.rating, 0) / live.length : null;
   const [i, setI] = useState(0);
   const [paused, setPaused] = useState(false);
   const reduce = useReducedMotion();
   useEffect(() => {
     if (paused || reduce) return undefined;
-    const id = setTimeout(() => setI((v) => (v + 1) % reviews.length), 5500);
+    const id = setTimeout(() => setI((v) => (v + 1) % list.length), 5500);
     return () => clearTimeout(id);
-  }, [i, paused, reduce]);
+  }, [i, paused, reduce, list.length]);
 
-  const r = reviews[i];
+  const r = list[i % list.length];
   const t = PLAY[r.tone];
 
   return (
@@ -727,9 +744,9 @@ function ReviewsSection() {
         <div className="text-center mb-6">
           <div className="inline-flex items-center gap-3 rounded-full bg-white px-5 py-2 ring-1 ring-gold/30"
                style={{ boxShadow: '0 12px 30px -10px rgba(255, 194, 26,0.5)' }}>
-            <Stars n={5} />
-            <span className="font-display font-extrabold text-xl text-brand-700">4.9/5</span>
-            <span className="text-sm text-ink/70">Parent Rating</span>
+            <Stars n={average ? Math.round(average) : 5} />
+            <span className="font-display font-extrabold text-xl text-brand-700">{average ? average.toFixed(1) : '4.9'}/5</span>
+            <span className="text-sm text-ink/70">{average ? `from ${live.length} parent${live.length === 1 ? '' : 's'}` : 'Parent Rating'}</span>
           </div>
         </div>
 
@@ -767,12 +784,12 @@ function ReviewsSection() {
           </AnimatePresence>
 
           <div className="flex justify-center gap-2 mt-6" role="group" aria-label="Choose a review">
-            {reviews.map((rv, idx) => {
-              const on = idx === i;
+            {list.map((rv, idx) => {
+              const on = idx === i % list.length;
               const tt = PLAY[rv.tone];
               return (
                 <button
-                  key={rv.name}
+                  key={rv.id || rv.name}
                   type="button"
                   onClick={() => setI(idx)}
                   aria-label={`Review from ${rv.name}`}

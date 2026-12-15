@@ -5,6 +5,10 @@ import { api } from '../api.js';
 import { motion } from 'framer-motion';
 import { AccountHero, Bar, Empty, Panel, Tabs, formatDay, initials } from '../components/AccountUI.jsx';
 import { buildGoogleCalendarUrl, display12h, freeSlot } from '../components/SlotBooking.jsx';
+import CalendarTab from '../components/admin/CalendarTab.jsx';
+import FeesTab from '../components/admin/FeesTab.jsx';
+import GalleryTab from '../components/admin/GalleryTab.jsx';
+import ReviewsTab from '../components/admin/ReviewsTab.jsx';
 
 const TABS = [
   { id: 'overview', label: 'Overview' },
@@ -12,6 +16,10 @@ const TABS = [
   { id: 'inquiries', label: 'Inquiries' },
   { id: 'visits', label: 'Visits' },
   { id: 'announcements', label: 'Announcements' },
+  { id: 'calendar', label: 'Calendar' },
+  { id: 'fees', label: 'Fees' },
+  { id: 'gallery', label: 'Gallery' },
+  { id: 'reviews', label: 'Reviews' },
 ];
 
 export default function AdminDashboard() {
@@ -21,6 +29,8 @@ export default function AdminDashboard() {
   const [inquiries, setInquiries] = useState([]);
   const [visits, setVisits] = useState([]);
   const [announcements, setAnnouncements] = useState([]);
+  const [reviews, setReviews] = useState([]);
+  const [reviewsState, setReviewsState] = useState({ loaded: false, error: null });
 
   useEffect(() => {
     Promise.all([
@@ -34,6 +44,9 @@ export default function AdminDashboard() {
       setVisits(v);
       setAnnouncements(a);
     });
+    api('/testimonials/all', { auth: true })
+      .then((r) => { setReviews(r); setReviewsState({ loaded: true, error: null }); })
+      .catch((e) => setReviewsState({ loaded: true, error: e.message }));
   }, []);
 
   const counts = {
@@ -58,7 +71,14 @@ export default function AdminDashboard() {
   }, {});
   const tabs = TABS.map((t) => ({
     ...t,
-    count: { users: users.length, inquiries: inquiries.length, visits: allVisits.length, announcements: announcements.length }[t.id],
+    count: {
+      users: users.length,
+      inquiries: inquiries.length,
+      visits: allVisits.length,
+      announcements: announcements.length,
+      // Only reviews waiting for approval, and only when there are some
+      reviews: reviews.filter((r) => r.status === 'pending').length || undefined,
+    }[t.id],
   }));
 
   return (
@@ -70,7 +90,7 @@ export default function AdminDashboard() {
             role="Administrator account"
             facts={[
               { label: 'Signed in as', value: user?.email },
-              { label: 'Access', value: 'Users, enquiries, visits, announcements' },
+              { label: 'Access', value: 'Users, enquiries, visits, announcements, calendar, fees, gallery, reviews' },
             ]}
             stats={[
               { label: 'Enquiries', value: inquiries.length, icon: '📨', hint: `${newThisWeek} new in the last 7 days` },
@@ -223,6 +243,12 @@ export default function AdminDashboard() {
               />
             )}
             {tab === 'announcements' && <AnnouncementsTab items={announcements} setItems={setAnnouncements} />}
+            {tab === 'calendar' && <CalendarTab />}
+            {tab === 'fees' && <FeesTab users={users} />}
+            {tab === 'gallery' && <GalleryTab />}
+            {tab === 'reviews' && (
+              <ReviewsTab items={reviews} setItems={setReviews} loaded={reviewsState.loaded} loadError={reviewsState.error} />
+            )}
           </div>
         </div>
       </section>
