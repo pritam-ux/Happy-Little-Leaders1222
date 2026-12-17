@@ -1,4 +1,4 @@
-/* =====================================================================
+﻿/* =====================================================================
    Site-wide hover + scroll effects
    ---------------------------------------------------------------------
    Hover effects use the individual `scale` / `translate` / `rotate`
@@ -12,7 +12,8 @@
 @property --fx-reveal { syntax: '*'; inherits: false; }
 
 :root {
-  --fx-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* Strong ease-out: starts moving at once, so it feels responsive */
+  --fx-ease: cubic-bezier(0.23, 1, 0.32, 1);
   --fx-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 @supports (transition-timing-function: linear(0, 1)) {
@@ -107,21 +108,19 @@
   .btn-ghost:hover { background: rgba(255, 194, 26, 0.22); }
 }
 
-/* Every other clickable thing (tabs, day pickers, icon buttons, toggles…).
+/* Every other clickable thing (tabs, day pickers, icon buttons, togglesâ€¦).
    :where() keeps specificity at zero so component styles still win. */
 :where(button, [role='button'], summary):where(:not(:is(.btn, .btn-primary, .btn-secondary, .btn-cool, .btn-ghost), [data-no-fx], [data-no-fx] *)) {
   transition:
     scale 250ms var(--fx-spring),
-    filter 250ms ease,
     box-shadow 250ms ease,
     background-color 250ms ease,
     color 200ms ease;
 }
-:where(button, [role='button'], summary):where(:not(:is(.btn, .btn-primary, .btn-secondary, .btn-cool, .btn-ghost), :disabled, [data-no-fx], [data-no-fx] *)):active { scale: 0.95; }
-@media (hover: hover) {
+:where(button, [role='button'], summary):where(:not(:is(.btn, .btn-primary, .btn-secondary, .btn-cool, .btn-ghost), :disabled, [data-no-fx], [data-no-fx] *)):active { scale: 0.97; transition-duration: 100ms; }
+@media (hover: hover) and (pointer: fine) {
   :where(button, [role='button'], summary):where(:not(:is(.btn, .btn-primary, .btn-secondary, .btn-cool, .btn-ghost), :disabled, [data-no-fx], [data-no-fx] *)):hover {
-    scale: 1.05;
-    filter: brightness(1.06) saturate(1.1);
+    scale: 1.03;
   }
   /* Big tap areas (video poster, full-width rows) shouldn't grow 5% */
   :where(button, [role='button']):where(.w-full, .block):where(:not(:is(.btn, .btn-primary, .btn-secondary, .btn-cool, .btn-ghost), :disabled)):hover {
@@ -171,31 +170,17 @@ header nav a > span.relative { display: inline-block; transition: translate 250m
    3. STATIC CONTENT: hover effects for things that aren't clickable
    --------------------------------------------------------------------- */
 @media (hover: hover) and (pointer: fine) {
-  /* Headings: lift with a soft coloured glow */
-  :is(main, footer) :is(h1, h2, h3, h4):not([data-no-fx] *) {
-    transition: translate 300ms var(--fx-spring), text-shadow 300ms ease;
-  }
-  :is(main, footer) :is(h1, h2, h3, h4):not([data-no-fx] *):hover {
-    translate: 0 -2px;
-    text-shadow: 0 8px 22px rgba(255, 106, 0, 0.22);
-  }
-
-  /* Body copy: gently darkens so the line you're reading stands out */
-  main p:not([data-no-fx] *) { transition: color 250ms ease; }
-  main p:is([class*='text-ink'], [class*='text-gray'], [class*='text-slate']):not([data-no-fx] *):hover { color: #0F2D4A; }
-
   /* Images: slow zoom + richer colour (clipped by their rounded wrappers) */
   :is(main, footer) img:not([data-no-fx] *) {
-    transition: scale 700ms var(--fx-ease), filter 500ms ease;
+    transition: scale 500ms var(--fx-ease);
   }
   :is(main, footer) img:not([data-no-fx] *):hover {
-    scale: 1.06;
-    filter: saturate(1.15) contrast(1.04);
+    scale: 1.05;
   }
   :is(main, footer) :is(.overflow-hidden, .rounded-3xl, .rounded-2xl):hover > img:not([data-no-fx] *) {
-    scale: 1.06;
+    scale: 1.05;
   }
-  /* …but the full-screen lightbox image stays put */
+  /* â€¦but the full-screen lightbox image stays put */
   .fixed img:hover { scale: 1 !important; }
 
   /* Chips & eyebrow labels: little wiggle */
@@ -226,10 +211,6 @@ header nav a > span.relative { display: inline-block; transition: translate 250m
     box-shadow: 0 24px 48px -20px rgba(15, 45, 74, 0.32), 0 8px 18px -10px rgba(242, 92, 0, 0.22);
   }
 
-  /* List rows nudge right */
-  main li:not(.grid > li):not([data-no-fx] *) { transition: translate 250ms var(--fx-spring); }
-  main :is(ul, ol):not(.grid) > li:not([data-no-fx] *):hover { translate: 4px 0; }
-
   /* Emoji / icon badges inside cards bounce when their card is hovered */
   :is(.premium-card, .hover-lift, .card, [data-spatial]):hover :is(.text-3xl, .text-4xl, .text-5xl):not(:is(h1, h2, h3, h4, p)) {
     animation: fx-bounce 600ms var(--fx-spring);
@@ -248,9 +229,6 @@ header nav a > span.relative { display: inline-block; transition: translate 250m
     box-shadow: 0 0 0 3px rgba(255, 106, 0, 0.08);
   }
 
-  /* Maps & videos */
-  :is(main) :is(iframe, video) { transition: filter 400ms ease; }
-  :is(main) :is(iframe, video):hover { filter: saturate(1.15); }
 }
 
 @keyframes fx-bounce {
@@ -270,7 +248,7 @@ header nav a > span.relative { display: inline-block; transition: translate 250m
    Card grids are staggered by hooks/useScrollReveal.js instead.
    --------------------------------------------------------------------- */
 [data-fx='pre'] { filter: opacity(0); }
-[data-fx='in'] { animation: var(--fx-reveal, fx-rise) 750ms var(--fx-ease) backwards; }
+[data-fx='in'] { animation: var(--fx-reveal, fx-rise) 600ms var(--fx-ease) backwards; }
 @media (prefers-reduced-motion: reduce) {
   [data-fx] { filter: none; animation: none; }
 }
@@ -293,42 +271,53 @@ li:nth-child(even) { --fx-reveal: fx-slide-r; }                /* alternate side
 [data-fx-v='5'] [data-fx] { --fx-reveal: fx-focus; }
 
 @keyframes fx-deal {
-  from { filter: opacity(0); translate: 0 -40px; rotate: -8deg; scale: 0.9; }
-  70%  { rotate: 2deg; }
-  to   { filter: none; translate: none; rotate: none; scale: none; }
+  from { opacity: 0; translate: 0 -24px; rotate: -4deg; scale: 0.96; }
+  70%  { rotate: 1deg; }
+  to   { opacity: 1; translate: none; rotate: none; scale: none; }
 }
 @keyframes fx-focus {
-  from { filter: opacity(0) blur(14px); scale: 1.1; }
-  to   { filter: none; scale: none; }
+  from { opacity: 0; scale: 1.05; }
+  to   { opacity: 1; scale: none; }
 }
 @keyframes fx-rise {
-  from { filter: opacity(0); translate: 0 28px; }
-  to   { filter: none; translate: none; }
+  from { opacity: 0; translate: 0 20px; }
+  to   { opacity: 1; translate: none; }
 }
 @keyframes fx-heading {
-  from { filter: opacity(0) blur(8px); translate: 0 24px; }
-  to   { filter: none; translate: none; }
+  from { opacity: 0; translate: 0 16px; }
+  to   { opacity: 1; translate: none; }
 }
+/* Pictures settle out of a slight zoom as they fade in */
 @keyframes fx-zoom {
-  from { filter: opacity(0); scale: 0.88; }
-  to   { filter: none; scale: none; }
+  from { opacity: 0; scale: 1.08; }
+  to   { opacity: 1; scale: none; }
 }
 @keyframes fx-pop {
-  from { filter: opacity(0); scale: 0.7; }
-  70%  { scale: 1.04; }
-  to   { filter: none; scale: none; }
+  from { opacity: 0; scale: 0.9; }
+  70%  { scale: 1.02; }
+  to   { opacity: 1; scale: none; }
 }
 @keyframes fx-slide {
-  from { filter: opacity(0); translate: -36px 0; }
-  to   { filter: none; translate: none; }
+  from { opacity: 0; translate: -24px 0; }
+  to   { opacity: 1; translate: none; }
 }
 @keyframes fx-slide-r {
-  from { filter: opacity(0); translate: 36px 0; }
-  to   { filter: none; translate: none; }
+  from { opacity: 0; translate: 24px 0; }
+  to   { opacity: 1; translate: none; }
 }
 @keyframes fx-panel {
-  from { filter: opacity(0); translate: 0 56px; rotate: x 8deg; }
-  to   { filter: none; translate: none; rotate: none; }
+  from { opacity: 0; translate: 0 32px; rotate: x 6deg; }
+  to   { opacity: 1; translate: none; rotate: none; }
+}
+
+/* Cards that are links sink a little when pressed, so a tap is felt at once */
+a:is(.card, .premium-card, .hover-lift, [data-spatial]) { transition: scale 160ms var(--fx-ease); }
+a:is(.card, .premium-card, .hover-lift, [data-spatial]):active { scale: 0.98; }
+
+/* People who ask for less transparency get solid glass */
+@media (prefers-reduced-transparency: reduce) {
+  .nav-panel, .glass, .glass-dark { backdrop-filter: none !important; background-color: #fff !important; }
+  .glass-dark { background-color: #0F2D4A !important; }
 }
 
 /* Top-of-page scroll progress bar (Layout.jsx) */

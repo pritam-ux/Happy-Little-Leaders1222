@@ -5,6 +5,7 @@ import { api } from '../api.js';
 import { PHONES, WHATSAPP_URL } from '../config.js';
 import { AccountHero, Bar, Empty, Panel, Ring, formatDay, initials } from '../components/AccountUI.jsx';
 import { PhoneIcon, WhatsAppIcon } from '../components/BrandIcons.jsx';
+import { ComingUpPanel, DiaryPanel, FeesPanel, ReviewPanel } from '../components/family/ParentPanels.jsx';
 
 const STATUS = {
   present: { label: 'Present', face: '😀', tile: 'bg-emerald-100 text-emerald-800 border-emerald-300' },
@@ -84,6 +85,8 @@ export default function ParentDashboard() {
 
         {err && <p className="rounded-2xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">Couldn't load attendance: {err}</p>}
 
+        <DiaryPanel child={child} classroom={att.classroom} />
+
         <div className="grid gap-6 lg:grid-cols-5">
           <Panel title={`${user?.childName ? `${user.childName}'s` : 'Attendance'} last ${att.days.slice(0, 7).length || ''} school days`} icon="🗓️" className="lg:col-span-3">
             {att.total === 0 ? (
@@ -162,6 +165,11 @@ export default function ParentDashboard() {
           </Panel>
         </div>
 
+        <div className="grid gap-6 lg:grid-cols-5">
+          <FeesPanel className="lg:col-span-3" />
+          <ComingUpPanel className="lg:col-span-2" />
+        </div>
+
         <Panel
           title={latest ? `Progress report, ${latest.term}` : 'Progress reports'}
           icon="📈"
@@ -215,6 +223,8 @@ export default function ParentDashboard() {
             </div>
           )}
         </Panel>
+
+        <ReviewPanel user={user} />
 
         <Panel title="Need to reach the school?" icon="👋">
           <div className="flex flex-wrap items-center gap-4">

@@ -186,3 +186,22 @@ export async function api(path, { method = 'GET', body, auth = false, headers = 
     throw err;
   }
 }
+
+/** Full address of something the API serves, such as a photo (`/photos/<id>/image`). */
+export function apiUrl(path) {
+  return `${BASE}${path}`;
+}
+
+/**
+ * Upload one file as the request body (photos). `query` becomes the query
+ * string. Errors come back the same way as api().
+ */
+export async function uploadFile(path, file, query = {}) {
+  const qs = new URLSearchParams(Object.entries(query).filter(([, v]) => v !== undefined && v !== '')).toString();
+  return tryFetch(`${path}${qs ? `?${qs}` : ''}`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': file.type || 'application/octet-stream' },
+    body: file,
+  });
+}

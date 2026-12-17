@@ -239,15 +239,153 @@ describe('hardening', () => {
     assert.equal(run({ MONGO_URI: 'mongodb://x/y', JWT_SECRET: 'k'.repeat(40), DATA_ENCRYPTION_KEY: 'a'.repeat(64), CLIENT_ORIGIN: 'https://a.example' }).status, 0);
   });
 
-  test('sample accounts with their published passwords are removed in production start-up', async () => {
+  test('sample accounts with their published passwords are removed at start-up', async () => {
     const db = require('../db');
+    // Accounts an older version would have created
+    for (const { password, ...fields } of db.DEMO_USERS) {
+      await User.create({ ...fields, passwordHash: await User.hashPassword(password) });
+    }
     await db.seedDemo();
-    assert.equal(await User.countDocuments({ email: /@hll\.com$/ }), 3);
+    assert.equal(await User.countDocuments({ email: /@hll\.com$/ }), 3, 'seedDemo creates no accounts');
     const changed = await User.findOne({ email: 'teacher@hll.com' });
     changed.passwordHash = await User.hashPassword('A-new-private-password-1');
     await changed.save();
     await db.removeDemoAccounts();
     const left = await User.find({ email: /@hll\.com$/ });
     assert.deepEqual(left.map((u) => u.email), ['teacher@hll.com']);
+  });
+
+  test('ADMIN_EMAIL becomes the admin login', async () => {
+    const db = require('../db');
+    const config = require('../config');
+    const saved = { email: config.adminEmail, password: config.adminPassword };
+    try {
+      config.adminEmail = 'head.office@example.com';
+      config.adminPassword = 'short';
+      await assert.rejects(db.ensureAdmin(), /at least 8 characters/);
+      config.adminPassword = 'A-long-admin-password-1';
+      await db.ensureAdmin();
+      const admin = await User.findOne({ email: 'head.office@example.com' });
+      assert.equal(admin.role, 'admin');
+      assert.ok(await admin.verifyPassword('A-long-admin-password-1'));
+      // Running again keeps the account and its password as they are
+      config.adminPassword = 'A-different-password-2';
+      await db.ensureAdmin();
+      assert.equal(await User.countDocuments({ email: 'head.office@example.com' }), 1);
+      assert.ok(await (await User.findOne({ email: 'head.office@example.com' })).verifyPassword('A-long-admin-password-1'));
+    } finally {
+      config.adminEmail = saved.email;
+      config.adminPassword = saved.password;
+    }
+  });
+});
+
+describe('principal activity page', () => {
+  test('logs what teachers do, and only what teachers do', async () => {
+    const child = await makeUser({ name: 'Ravi', childName: 'Aarav', classroom: 'Nursery A' });
+    const t = await makeUser({ name: 'Ms Priya', role: 'teacher', classroom: 'Nursery A' });
+    await makeUser({ name: 'Mr Idle', role: 'teacher', classroom: 'LKG B' });
+    const teacher = await loginAs(t);
+    await teacher.post('/api/attendance').send({ studentId: String(child._id), date: '2026-12-08', status: 'late' }).expect(201);
+    await teacher.post('/api/reports').send({ studentId: String(child._id), term: 'Term 2' }).expect(201);
+    await teacher.post('/api/announcements').send({ title: 'Sports day', body: 'Wear whites' }).expect(201);
+    await loginAs(child); // parents are not tracked
+    const admin = await loginAs(await makeUser({ role: 'admin' }));
+
+    const { body } = await admin.get('/api/activity?days=7').expect(200);
+    const priya = body.teachers.find((x) => x.name === 'Ms Priya');
+    assert.deepEqual(priya.counts, { login: 1, attendance: 1, report: 1, announcement: 1, diary: 0 });
+    assert.equal(priya.activeDays, 1);
+    assert.ok(priya.lastLoginAt && priya.lastActiveAt);
+    const idle = body.teachers.find((x) => x.name === 'Mr Idle');
+    assert.equal(idle.activeDays, 0, 'teachers who did nothing are still listed');
+    assert.equal(body.feed.length, 4);
+    const att = body.feed.find((e) => e.action === 'attendance');
+    assert.equal(att.student, 'Aarav');
+    assert.equal(att.teacher.name, 'Ms Priya');
+    assert.match(att.detail, /late on 2026-12-08/);
+    assert.equal(body.daily.length, 8);
+    assert.equal(body.daily.reduce((n, d) => n + d.login + d.attendance + d.report + d.announcement, 0), 4);
+
+    const filtered = await admin.get(`/api/activity?teacherId=${idle.id}`).expect(200);
+    assert.equal(filtered.body.feed.length, 0);
+  });
+
+  test('only admins can read the activity log', async () => {
+    const teacher = await loginAs(await makeUser({ role: 'teacher', classroom: 'Nursery A' }));
+    const parent = await loginAs(await makeUser());
+    await teacher.get('/api/activity').expect(403);
+    await parent.get('/api/activity').expect(403);
+    await request(app).get('/api/activity').expect(401);
+    const admin = await loginAs(await makeUser({ role: 'admin' }));
+    await admin.get('/api/activity?days=0').expect(400);
+  });
+
+  test('several admins can be set up at once, each with their own password', async () => {
+    const db = require('../db');
+    const config = require('../config');
+    const saved = { email: config.adminEmail, password: config.adminPassword };
+    try {
+      config.adminEmail = 'one@example.com, two@example.com';
+      config.adminPassword = 'First-admin-pass-1,Second-admin-pass-2';
+      await db.ensureAdmin();
+      const one = await User.findOne({ email: 'one@example.com' });
+      const two = await User.findOne({ email: 'two@example.com' });
+      assert.equal(one.role, 'admin');
+      assert.equal(two.role, 'admin');
+      assert.ok(await one.verifyPassword('First-admin-pass-1'));
+      assert.ok(await two.verifyPassword('Second-admin-pass-2'));
+    } finally {
+      config.adminEmail = saved.email;
+      config.adminPassword = saved.password;
+    }
+  });
+});
+
+describe('teacher accounts from the environment', () => {
+  test('TEACHER_EMAIL creates teachers and moves an existing admin to teacher', async () => {
+    const db = require('../db');
+    const config = require('../config');
+    const saved = { ...config };
+    try {
+      await makeUser({ role: 'admin', email: 'stays.admin@example.com' });
+      const former = await makeUser({ role: 'admin', email: 'was.admin@example.com' });
+      const oldSession = await loginAs(former);
+      config.adminEmail = 'stays.admin@example.com';
+      config.adminPassword = '';
+      config.teacherEmail = 'was.admin@example.com,new.teacher@example.com';
+      config.teacherPassword = ',Crayons2026';
+      config.teacherClassroom = 'Playgroup,Nursery';
+      await db.ensureTeachers();
+
+      const moved = await User.findOne({ email: 'was.admin@example.com' });
+      assert.equal(moved.role, 'teacher');
+      assert.equal(moved.classroom, 'Playgroup');
+      assert.ok(await moved.verifyPassword(PASSWORD), 'keeps its own password');
+      await oldSession.get('/api/users').expect(401); // the old admin session no longer works
+
+      const created = await User.findOne({ email: 'new.teacher@example.com' });
+      assert.equal(created.role, 'teacher');
+      assert.equal(created.classroom, 'Nursery');
+      assert.ok(await created.verifyPassword('Crayons2026'));
+    } finally {
+      Object.assign(config, saved);
+    }
+  });
+
+  test('the only admin is never turned into a teacher', async () => {
+    const db = require('../db');
+    const config = require('../config');
+    const saved = { ...config };
+    try {
+      await makeUser({ role: 'admin', email: 'only.admin@example.com' });
+      config.adminEmail = '';
+      config.teacherEmail = 'only.admin@example.com';
+      config.teacherClassroom = 'Playgroup';
+      await db.ensureTeachers();
+      assert.equal((await User.findOne({ email: 'only.admin@example.com' })).role, 'admin');
+    } finally {
+      Object.assign(config, saved);
+    }
   });
 });

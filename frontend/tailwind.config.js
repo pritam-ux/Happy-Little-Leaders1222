@@ -118,9 +118,9 @@ export default {
           '50%': { boxShadow: '0 0 0 16px rgba(255, 106, 0, 0)' },
         },
         blob: {
-          '0%, 100%': { borderRadius: '60% 40% 55% 45% / 50% 60% 40% 50%' },
-          '33%': { borderRadius: '40% 60% 35% 65% / 60% 40% 60% 40%' },
-          '66%': { borderRadius: '55% 45% 65% 35% / 45% 55% 45% 55%' },
+          '0%, 100%': { rotate: '0deg', scale: '1' },
+          '33%': { rotate: '40deg', scale: '1.08' },
+          '66%': { rotate: '-25deg', scale: '0.94' },
         },
         spinSlow: {
           '0%': { transform: 'rotate(0deg)' },

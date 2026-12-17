@@ -26,10 +26,10 @@ app.use(helmet({
 app.use(cors({
   origin(origin, done) {
     // No Origin header = same-origin page load, a proxy, or a server-side client
-    done(null, !origin || config.clientOrigins.includes(origin.replace(/\/$/, '')));
+    done(null, !origin || config.isAllowedOrigin(origin));
   },
   credentials: true,
-  methods: ['GET', 'POST', 'PATCH', 'DELETE'],
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
   allowedHeaders: ['Content-Type', 'Authorization'],
   maxAge: 600,
 }));
@@ -55,13 +55,19 @@ app.use('/api/reports', require('./routes/reports'));
 app.use('/api/inquiries', require('./routes/inquiries'));
 app.use('/api/visits', require('./routes/visits'));
 app.use('/api/newsletter', require('./routes/newsletter'));
+app.use('/api/activity', require('./routes/activity'));
+app.use('/api/diary', require('./routes/diary'));
+app.use('/api/photos', require('./routes/photos'));
+app.use('/api/events', require('./routes/events'));
+app.use('/api/fees', require('./routes/fees'));
+app.use('/api/testimonials', require('./routes/testimonials'));
 
 app.use('/api', (_req, res) => res.status(404).json({ message: 'Not found' }));
 
 // Errors: say what the visitor can act on, keep internals in the server log.
 app.use((err, _req, res, _next) => {
   if (err.type === 'entity.parse.failed') return res.status(400).json({ message: 'Request body is not valid JSON' });
-  if (err.type === 'entity.too.large') return res.status(413).json({ message: 'Request is too large' });
+  if (err.type === 'entity.too.large') return res.status(413).json({ message: 'That file is too large. Photos can be up to 3 MB.' });
   if (err.name === 'ValidationError' || err.name === 'CastError') return res.status(400).json({ message: 'Some of the details sent are not valid' });
   if (err.code === 11000) return res.status(409).json({ message: 'That already exists' });
   if (!config.isTest) console.error(err);

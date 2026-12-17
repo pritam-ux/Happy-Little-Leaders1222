@@ -1,5 +1,5 @@
-// Adds the sample accounts and announcements to a development database.
-// Refuses to run against production: those passwords are public.
+// Adds sample announcements to a development database (no accounts).
+// Refuses to run against production.
 const config = require('./config');
 const db = require('./db');
 

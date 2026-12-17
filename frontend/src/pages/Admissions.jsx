@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import SectionTitle from '../components/SectionTitle.jsx';
@@ -6,6 +6,8 @@ import EnquiryForm from '../components/EnquiryForm.jsx';
 import SlotBooking from '../components/SlotBooking.jsx';
 import { Blob, Sparkle, GradientStripe } from '../components/Decor.jsx';
 import { PLAY, scrollToId } from '../lib/palette.js';
+import { api } from '../api.js';
+import { useAuth } from '../context/AuthContext.jsx';
 
 /* ------------------------------------------------------------------ data */
 
@@ -260,21 +262,52 @@ function Journey() {
   );
 }
 
+function readLocalDocs() {
+  try {
+    return JSON.parse(localStorage.getItem(DOCS_KEY) || '[]');
+  } catch {
+    return [];
+  }
+}
+
+// Logged in: the ticks are saved to the account in the database, so they're
+// there on any device and survive clearing the browser. Logged out: they're
+// kept in this browser, and merged into the account on the next login.
 function DocChecklist() {
-  const [have, setHave] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem(DOCS_KEY) || '[]');
-    } catch {
-      return [];
-    }
-  });
+  const { user, acceptSession } = useAuth();
+  const [have, setHave] = useState(readLocalDocs);
+  const [saveState, setSaveState] = useState(null); // 'saving' | 'saved' | 'error'
+  const syncedFor = useRef(null);
+  const valid = (list) => list.filter((k) => DOCS.some((d) => d.key === k));
+
+  // On login (or on arriving already logged in), merge the account's ticks with this browser's
+  useEffect(() => {
+    if (!user || syncedFor.current === user.id) return;
+    syncedFor.current = user.id;
+    setHave((local) => valid([...new Set([...(user.docChecklist || []), ...local])]));
+  }, [user]);
+
   useEffect(() => {
     try {
       localStorage.setItem(DOCS_KEY, JSON.stringify(have));
     } catch {
-      /* private mode: the checklist just won't be remembered */
+      /* private mode: the account copy (if logged in) still keeps them */
     }
-  }, [have]);
+    if (!user || syncedFor.current !== user.id) return undefined;
+    const same = JSON.stringify([...have].sort()) === JSON.stringify([...(user.docChecklist || [])].sort());
+    if (same) return undefined;
+    setSaveState('saving');
+    // Wait for a pause in ticking, then save once
+    const t = setTimeout(() => {
+      api('/auth/checklist', { method: 'PUT', body: { items: have } })
+        .then((data) => {
+          acceptSession({ ...user, docChecklist: data.items });
+          setSaveState('saved');
+        })
+        .catch(() => setSaveState('error'));
+    }, 600);
+    return () => clearTimeout(t);
+  }, [have, user, acceptSession]);
 
   const toggle = (k) => setHave((h) => (h.includes(k) ? h.filter((x) => x !== k) : [...h, k]));
   const n = have.length;
@@ -291,7 +324,17 @@ function DocChecklist() {
         <span className="w-11 h-11 shrink-0 rounded-2xl grid place-items-center text-white text-xl" style={{ background: PLAY.grape.deep }}>📄</span>
         <div>
           <h3 className="heading text-xl">Documents checklist</h3>
-          <p className="text-sm text-ink/60">Your ticks are remembered on this device.</p>
+          <p className="text-sm text-ink/60" aria-live="polite">
+            {!user ? (
+              <>Saved on this device. <Link to="/login" className="font-bold text-brand-600">Log in</Link> to keep it on any device.</>
+            ) : saveState === 'saving' ? (
+              'Saving to your account…'
+            ) : saveState === 'error' ? (
+              "Couldn't save to your account. Your ticks are kept on this device for now."
+            ) : (
+              'Saved to your account, on every device.'
+            )}
+          </p>
         </div>
       </div>
 

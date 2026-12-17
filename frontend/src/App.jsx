@@ -6,10 +6,13 @@ import Programs from './pages/Programs.jsx';
 import Admissions from './pages/Admissions.jsx';
 import Gallery from './pages/Gallery.jsx';
 import Contact from './pages/Contact.jsx';
+import Calendar from './pages/Calendar.jsx';
 import Login from './pages/Login.jsx';
+import ForgotPassword from './pages/ForgotPassword.jsx';
 import ParentDashboard from './pages/ParentDashboard.jsx';
 import TeacherDashboard from './pages/TeacherDashboard.jsx';
 import AdminDashboard from './pages/AdminDashboard.jsx';
+import PrincipalDashboard from './pages/PrincipalDashboard.jsx';
 import NotFound from './pages/NotFound.jsx';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
 
@@ -23,7 +26,9 @@ export default function App() {
         <Route path="/admissions" element={<Admissions />} />
         <Route path="/gallery" element={<Gallery />} />
         <Route path="/contact" element={<Contact />} />
+        <Route path="/calendar" element={<Calendar />} />
         <Route path="/login" element={<Login />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route
           path="/dashboard-parent"
           element={
@@ -45,6 +50,15 @@ export default function App() {
           element={
             <ProtectedRoute roles={['admin']}>
               <AdminDashboard />
+            </ProtectedRoute>
+          }
+        />
+        {/* The principal's view of teacher activity: open to admin accounts */}
+        <Route
+          path="/dashboard-principal"
+          element={
+            <ProtectedRoute roles={['admin']}>
+              <PrincipalDashboard />
             </ProtectedRoute>
           }
         />

@@ -1,4 +1,5 @@
 const router = require('express').Router();
+const { recordActivity } = require('../lib/activity');
 const mongoose = require('mongoose');
 const Report = require('../models/Report');
 const User = require('../models/User');
@@ -30,6 +31,7 @@ router.post('/', requireAuth, requireRole('teacher', 'admin'), validate(schemas.
     return res.status(403).json({ message: 'This child is not in your classroom' });
   }
   const item = await Report.create({ studentId, term, summary, skills, teacherId: req.user._id });
+  await recordActivity(req.user, 'report', { studentId, classroom: student.classroom, detail: term });
   res.status(201).json(item);
 }));
 

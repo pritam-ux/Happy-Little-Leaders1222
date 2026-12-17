@@ -2,19 +2,12 @@ import { useId, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext.jsx';
-import { DEMO_MODE } from '../api.js';
 import Sunburst from '../components/Sunburst.jsx';
 
 const roleHome = {
   admin: '/dashboard-admin',
   teacher: '/dashboard-teacher',
   parent: '/dashboard-parent',
-};
-
-const DEMO = {
-  parent: { email: 'parent@hll.com', password: 'parent123' },
-  teacher: { email: 'teacher@hll.com', password: 'teacher123' },
-  admin: { email: 'admin@hll.com', password: 'admin123' },
 };
 
 // What each kind of account opens onto, shown as a preview beside the form
@@ -90,7 +83,6 @@ export default function Login() {
     setPicked(role);
     setMode('login');
     setError(null);
-    if (DEMO_MODE) setForm((f) => ({ ...f, email: DEMO[role].email, password: DEMO[role].password }));
   }
 
   const current = ROLES.find((r) => r.role === picked);
@@ -120,7 +112,7 @@ export default function Login() {
               Welcome <span className="text-gold">back</span>
             </h1>
             <p className="mt-3 max-w-sm text-white/75">
-              Choose who you are to see what's waiting inside.{DEMO_MODE ? ' On this demo it also fills in a sample login for you.' : ''}
+              Choose who you are to see what's waiting inside.
             </p>
 
             <div className="mt-6 grid grid-cols-3 gap-2 sm:gap-3" role="radiogroup" aria-label="Account type">
@@ -277,7 +269,18 @@ export default function Login() {
               <input id={`${id}-email`} type="email" required autoComplete="email" className="input" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
             </div>
             <div>
-              <label className="label" htmlFor={`${id}-password`}>Password</label>
+              <div className="flex items-baseline justify-between gap-2">
+                <label className="label" htmlFor={`${id}-password`}>Password</label>
+                {mode === 'login' && (
+                  <Link
+                    to="/forgot-password"
+                    state={{ email: form.email }}
+                    className="text-xs font-bold text-brand-600 hover:underline"
+                  >
+                    Forgot password?
+                  </Link>
+                )}
+              </div>
               <div className="relative">
                 <input
                   id={`${id}-password`}
@@ -297,7 +300,7 @@ export default function Login() {
                   {showPassword ? 'Hide' : 'Show'}
                 </button>
               </div>
-              {mode === 'register' && <p className="mt-1 text-xs text-ink/70">At least 10 characters, with a letter and a number.</p>}
+              {mode === 'register' && <p className="mt-1 text-xs text-ink/70">At least 8 characters, with a letter and a number.</p>}
             </div>
 
             <button disabled={loading} className="btn-primary w-full !mt-5">
@@ -319,28 +322,6 @@ export default function Login() {
             </AnimatePresence>
           </motion.form>
 
-          {DEMO_MODE && (
-          <div className="mt-5 rounded-3xl border-2 border-dashed border-gold bg-gold-50 p-4">
-            <div className="font-display font-bold text-ink">Sample logins for this demo</div>
-            <div className="mt-2 grid gap-1.5">
-              {ROLES.map((r) => (
-                <button
-                  type="button"
-                  key={r.role}
-                  onClick={() => pickRole(r.role)}
-                  className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm ${picked === r.role && mode === 'login' ? 'bg-white ring-2 ring-gold' : 'hover:bg-white'}`}
-                >
-                  <span aria-hidden="true">{r.icon}</span>
-                  <span className="font-bold">{r.label}</span>
-                  <span className="ml-auto min-w-0 truncate text-ink/70">{DEMO[r.role].email} / {DEMO[r.role].password}</span>
-                </button>
-              ))}
-            </div>
-            <p className="mt-2 text-xs text-ink/70">
-              Any email works here. The password decides the account: it must contain <b>parent</b>, <b>teacher</b> or <b>admin</b>.
-            </p>
-          </div>
-          )}
 
           <p className="mt-5 text-center text-sm text-ink/70">
             New to the school? <Link to="/admissions" className="font-bold text-brand-600">Apply for admission</Link>

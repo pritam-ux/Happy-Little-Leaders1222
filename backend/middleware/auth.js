@@ -42,20 +42,26 @@ function readToken(req) {
   return header.startsWith('Bearer ') ? header.slice(7) : null;
 }
 
-async function requireAuth(req, res, next) {
+/** The signed-in user for this request, or null (no session, expired, or signed out everywhere). */
+async function loadUser(req) {
+  const token = readToken(req);
+  if (!token) return null;
   try {
-    const token = readToken(req);
-    if (!token) return res.status(401).json({ message: 'Please log in' });
     const payload = jwt.verify(token, config.jwtSecret, { algorithms: [ALGORITHM], issuer: ISSUER });
     const user = await User.findById(payload.sub);
-    if (!user || (user.tokenVersion || 0) !== (payload.tv || 0)) {
-      return res.status(401).json({ message: 'Session expired, please log in again' });
-    }
-    req.user = user;
-    next();
-  } catch (err) {
-    return res.status(401).json({ message: 'Session expired, please log in again' });
+    if (!user || (user.tokenVersion || 0) !== (payload.tv || 0)) return null;
+    return user;
+  } catch {
+    return null;
   }
+}
+
+async function requireAuth(req, res, next) {
+  if (!readToken(req)) return res.status(401).json({ message: 'Please log in' });
+  const user = await loadUser(req);
+  if (!user) return res.status(401).json({ message: 'Session expired, please log in again' });
+  req.user = user;
+  next();
 }
 
 function requireRole(...roles) {
@@ -76,10 +82,10 @@ function requireRole(...roles) {
 function sameOriginOnly(req, res, next) {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
   const origin = req.headers.origin;
-  if (origin && !config.clientOrigins.includes(origin.replace(/\/$/, ''))) {
+  if (origin && !config.isAllowedOrigin(origin)) {
     return res.status(403).json({ message: 'Request blocked: unknown origin' });
   }
   next();
 }
 
-module.exports = { signToken, setSession, clearSession, requireAuth, requireRole, sameOriginOnly, COOKIE };
+module.exports = { signToken, setSession, clearSession, loadUser, requireAuth, requireRole, sameOriginOnly, COOKIE };

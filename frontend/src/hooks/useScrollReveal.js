@@ -1,26 +1,29 @@
 import { useLayoutEffect } from 'react';
 import { inView } from 'framer-motion';
 
-const EASE_CSS = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
-const EASE_BACK = 'cubic-bezier(0.34, 1.56, 0.64, 1)';
-const SHOWN = { opacity: 1, translate: '0 0', scale: '1', rotate: '0deg', filter: 'blur(0px)' };
+const EASE_CSS = 'cubic-bezier(0.23, 1, 0.32, 1)'; // strong ease-out
+const EASE_BACK = 'cubic-bezier(0.34, 1.3, 0.64, 1)';
+// Only opacity and transforms, so the browser can run these on the GPU
+const SHOWN = { opacity: 1, translate: '0 0', scale: '1', rotate: '0deg' };
 
 // One entrance per section, so no two neighbouring sections arrive the same way.
 // Each returns the starting keyframe for item i, plus timing.
 export const SECTION_STYLES = 6;
 const ENTRANCES = [
   // 0 rise: float up
-  () => ({ from: { translate: '0 40px', scale: '0.98' }, duration: 600, gap: 80, easing: EASE_CSS }),
+  // Starting states stay close to the final one (nothing grows from tiny),
+  // and items follow each other 50-70ms apart so a grid lands in well under a second.
+  () => ({ from: { translate: '0 28px', scale: '0.98' }, duration: 550, gap: 60, easing: EASE_CSS }),
   // 1 slide: items come in from alternating sides
-  (i) => ({ from: { translate: `${i % 2 ? 70 : -70}px 0` }, duration: 650, gap: 90, easing: EASE_CSS }),
-  // 2 pop: spring up from small
-  () => ({ from: { scale: '0.55' }, duration: 600, gap: 70, easing: EASE_BACK }),
-  // 3 flip: unfold forward like a card being turned over
-  () => ({ from: { rotate: 'x -85deg', translate: '0 30px' }, duration: 750, gap: 100, easing: EASE_CSS }),
+  (i) => ({ from: { translate: `${i % 2 ? 40 : -40}px 0` }, duration: 550, gap: 70, easing: EASE_CSS }),
+  // 2 pop: spring up from slightly small
+  () => ({ from: { scale: '0.88' }, duration: 500, gap: 50, easing: EASE_BACK }),
+  // 3 flip: tip forward like a card being turned over
+  () => ({ from: { rotate: 'x -35deg', translate: '0 24px' }, duration: 600, gap: 70, easing: EASE_CSS }),
   // 4 deal: dropped in at an angle, like cards dealt onto a table
-  (i) => ({ from: { rotate: `${i % 2 ? 10 : -10}deg`, translate: '0 -50px', scale: '0.9' }, duration: 650, gap: 90, easing: EASE_BACK }),
-  // 5 focus: sharpen out of a blur while growing
-  () => ({ from: { filter: 'blur(14px)', scale: '1.12' }, duration: 700, gap: 80, easing: EASE_CSS }),
+  (i) => ({ from: { rotate: `${i % 2 ? 5 : -5}deg`, translate: '0 -30px', scale: '0.95' }, duration: 550, gap: 70, easing: EASE_BACK }),
+  // 5 focus: settle down from slightly large
+  () => ({ from: { scale: '1.06' }, duration: 550, gap: 60, easing: EASE_CSS }),
 ];
 
 /**

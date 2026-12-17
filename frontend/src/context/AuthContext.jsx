@@ -19,28 +19,12 @@ function writeProfile(user) {
   } catch {}
 }
 
-// ---- Demo mode (VITE_DEMO_MODE=true builds only): sample accounts, no server ----
-const ROLE_DEFAULTS = {
-  admin: { name: 'Admin User' },
-  teacher: { name: 'Teacher Priya', classroom: 'Nursery A' },
-  parent: { name: 'Parent Ravi', classroom: 'Nursery A', childName: 'Aarav' },
-};
-
-function buildDemoUser(email, password) {
-  const p = (password || '').toLowerCase();
-  const role = ['admin', 'teacher', 'parent'].find((r) => p.includes(r));
-  if (!role) return null;
-  const defaults = ROLE_DEFAULTS[role];
-  const localPart = (email || '').split('@')[0];
-  const niceName = localPart.replace(/[._-]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()) || defaults.name;
-  return { id: `demo-${role}-${Date.now()}`, email, role, ...defaults, name: niceName, demo: true };
-}
-
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => {
+    // There are no sample logins any more: forget any sample session left in this browser
+    setDemoSession(false);
     const saved = readProfile();
-    // A saved demo profile is only honoured by a demo build
-    return saved && saved.demo && !isDemoSession() ? null : saved;
+    return saved && saved.demo ? null : saved;
   });
   const [loading, setLoading] = useState(false);
 
@@ -68,22 +52,9 @@ export function AuthProvider({ children }) {
   const login = useCallback(async (email, password) => {
     setLoading(true);
     try {
-      try {
-        const data = await api('/auth/login', { method: 'POST', body: { email, password } });
-        remember(data.user);
-        return data.user;
-      } catch (err) {
-        // Sample logins exist only in demo builds, and only when no server answered
-        if (DEMO_MODE && err.network) {
-          const demo = buildDemoUser(email, password);
-          if (demo) {
-            remember(demo, true);
-            return demo;
-          }
-          throw new Error('Demo mode: use a password containing "admin", "teacher" or "parent".');
-        }
-        throw err;
-      }
+      const data = await api('/auth/login', { method: 'POST', body: { email, password } });
+      remember(data.user);
+      return data.user;
     } finally {
       setLoading(false);
     }
@@ -92,19 +63,10 @@ export function AuthProvider({ children }) {
   const register = useCallback(async (payload) => {
     setLoading(true);
     try {
-      try {
-        const { name, email, password, childName } = payload;
-        const data = await api('/auth/register', { method: 'POST', body: { name, email, password, childName } });
-        remember(data.user);
-        return data.user;
-      } catch (err) {
-        if (DEMO_MODE && err.network) {
-          const u = { id: `demo-${Date.now()}`, name: payload.name, email: payload.email, role: 'parent', childName: payload.childName, demo: true };
-          remember(u, true);
-          return u;
-        }
-        throw err;
-      }
+      const { name, email, password, childName } = payload;
+      const data = await api('/auth/register', { method: 'POST', body: { name, email, password, childName } });
+      remember(data.user);
+      return data.user;
     } finally {
       setLoading(false);
     }
@@ -115,7 +77,14 @@ export function AuthProvider({ children }) {
     remember(null);
   }, [remember]);
 
-  const value = useMemo(() => ({ user, loading, login, register, logout }), [user, loading, login, register, logout]);
+  // For flows where the server has already signed the user in (e.g. a password
+  // reset): just remember who they are.
+  const acceptSession = useCallback((u) => remember(u), [remember]);
+
+  const value = useMemo(
+    () => ({ user, loading, login, register, logout, acceptSession }),
+    [user, loading, login, register, logout, acceptSession]
+  );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

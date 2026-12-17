@@ -36,6 +36,15 @@ const clientOrigins = (env.CLIENT_ORIGIN || '')
   .filter((o) => o && (isProd || o !== '*'));
 // The local dev and preview servers are always allowed outside production
 if (!isProd && !isTest) clientOrigins.push('http://localhost:5173', 'http://127.0.0.1:5173', 'http://localhost:4173');
+
+// On this machine Vite moves to the next free port (5174, 5175…) when 5173 is
+// taken by another project, so any localhost port is accepted in development.
+// Production only ever accepts the exact CLIENT_ORIGIN list.
+const LOCAL_ORIGIN = /^http:\/\/(localhost|127\.0\.0\.1):\d{2,5}$/;
+function isAllowedOrigin(origin) {
+  const o = String(origin).replace(/\/$/, '');
+  return clientOrigins.includes(o) || (!isProd && !isTest && LOCAL_ORIGIN.test(o));
+}
 need(clientOrigins.length > 0 && !clientOrigins.includes('*'), 'CLIENT_ORIGIN must list the site address(es), comma separated; "*" is not allowed');
 
 if (problems.length) {
@@ -52,6 +61,7 @@ module.exports = {
   jwtExpiresIn: env.JWT_EXPIRES_IN || '12h',
   dataKey,
   clientOrigins,
+  isAllowedOrigin,
   // Number of reverse proxies in front of the API (Render = 1; add one for a
   // Vercel/Netlify rewrite in front of it) so rate limits see the real visitor.
   trustProxy: trust === undefined ? (isProd ? 1 : false) : /^\d+$/.test(trust) ? Number(trust) : trust === 'true',
@@ -60,4 +70,29 @@ module.exports = {
   seedDemo: !isProd && env.SEED_DEMO !== 'false',
   adminEmail: (env.ADMIN_EMAIL || '').trim().toLowerCase(),
   adminPassword: env.ADMIN_PASSWORD || '',
+  // Teacher accounts kept in step with the environment (comma lists, same order)
+  teacherEmail: env.TEACHER_EMAIL || '',
+  teacherPassword: env.TEACHER_PASSWORD || '',
+  teacherClassroom: env.TEACHER_CLASSROOM || '',
+  // Outgoing email, for the principal's weekly summary. Optional: without it, nothing is emailed.
+  smtp: {
+    host: env.SMTP_HOST || '',
+    port: Number(env.SMTP_PORT) || 465,
+    user: env.SMTP_USER || '',
+    pass: env.SMTP_PASS || '',
+    from: env.MAIL_FROM || '',
+  },
+  // Who gets the summary (comma list); empty = every admin account
+  digestTo: (env.DIGEST_TO || '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean),
+  digestWeekly: env.DIGEST_WEEKLY !== 'false',
+  // Google reviews for the home page, read through the Places API. Optional.
+  google: {
+    apiKey: env.GOOGLE_PLACES_API_KEY || '',
+    // The campuses' Google place ids, comma separated. Without them the
+    // listings are found by name once at startup (and logged, to pin here).
+    placeIds: (env.GOOGLE_PLACE_IDS || '').split(',').map((s) => s.trim()).filter(Boolean),
+    searches: (env.GOOGLE_PLACE_SEARCH ||
+      'Happy Little Leaders preschool Chintalkunta Hyderabad|Happy Little Leaders preschool Vanasthalipuram Hyderabad')
+      .split('|').map((s) => s.trim()).filter(Boolean),
+  },
 };
