@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { Sparkle } from './Decor.jsx';
 
-const SLOTS_STORE = 'hll_demo_slot_bookings';
+// Older builds kept booked slots in this browser only; they now live in the database.
+const LEGACY_SLOTS_STORE = 'hll_demo_slot_bookings';
 const TIMES = ['09:00', '10:00', '11:00', '14:00', '15:00', '16:00', '17:00'];
 const CAMPUSES = ['Chintalkunta', 'Vanasthalipuram'];
 const SLOT_MINUTES = 30;
@@ -49,20 +50,14 @@ export function display12h(t) {
   return `${hh}:${String(m).padStart(2, '0')} ${suffix}`;
 }
 
-function loadBookings() {
-  try { return JSON.parse(localStorage.getItem(SLOTS_STORE) || '[]'); } catch { return []; }
-}
-function saveBookings(list) {
-  try { localStorage.setItem(SLOTS_STORE, JSON.stringify(list)); } catch {}
+/** Booked slots from the server: the same list for every visitor, on every device. */
+async function fetchTakenSlots() {
+  return api('/visits/slots');
 }
 
-export function freeSlot({ date, time, campus }) {
-  if (!date || !time) return;
-  const list = loadBookings().filter(
-    (b) => !(b.date === date && b.time === time && (!campus || b.campus === campus))
-  );
-  saveBookings(list);
-}
+// Kept for the admin dashboard: deleting a visit on the server already frees
+// its slot, so there's nothing left to do in the browser.
+export function freeSlot() {}
 
 export function buildGoogleCalendarUrl(booking) {
   const start = new Date(`${booking.date}T${booking.time}:00`);
@@ -88,7 +83,8 @@ export default function SlotBooking() {
   const months = useMemo(() => monthChips(days), [days]);
   const [activeDay, setActiveDay] = useState(fmtDateKey(days[0]));
   const [activeCampus, setActiveCampus] = useState(CAMPUSES[0]);
-  const [bookings, setBookings] = useState(loadBookings);
+  const [bookings, setBookings] = useState([]);
+  const [slotsError, setSlotsError] = useState(null);
   const [pickedSlot, setPickedSlot] = useState(null);
   const [form, setForm] = useState({ parentName: '', childName: '', phone: '' });
   const [submitting, setSubmitting] = useState(false);
@@ -99,6 +95,20 @@ export default function SlotBooking() {
   useEffect(() => {
     setPickedSlot(null);
   }, [activeDay, activeCampus]);
+
+  // Load booked slots from the database, and refresh them now and then so a
+  // slot someone else just took greys out without reloading the page.
+  useEffect(() => {
+    try { localStorage.removeItem(LEGACY_SLOTS_STORE); } catch { /* private mode */ }
+    let cancelled = false;
+    const load = () =>
+      fetchTakenSlots()
+        .then((list) => { if (!cancelled) { setBookings(list); setSlotsError(null); } })
+        .catch(() => { if (!cancelled) setSlotsError("Couldn't check which slots are free. You can still book; we'll confirm by phone."); });
+    load();
+    const timer = setInterval(load, 60_000);
+    return () => { cancelled = true; clearInterval(timer); };
+  }, []);
 
   useEffect(() => {
     const el = dayStripRef.current;
@@ -159,17 +169,21 @@ export default function SlotBooking() {
           preferredDate: booking.date,
           branch: booking.campus,
           preferredTime: display12h(booking.time),
+          slotTime: booking.time,
           notes: `Slot ${display12h(booking.time)}`,
         },
       });
-      const next = [booking, ...bookings];
-      setBookings(next);
-      saveBookings(next);
+      setBookings((list) => [{ date: booking.date, time: booking.time, campus: booking.campus }, ...list]);
       setSuccess(booking);
       setPickedSlot(null);
       setForm({ parentName: '', childName: '', phone: '' });
     } catch (err) {
       setError(err.message || 'Something went wrong.');
+      if (err.status === 409) {
+        // Someone else got this slot first: grey it out and let them pick again
+        setPickedSlot(null);
+        fetchTakenSlots().then(setBookings).catch(() => {});
+      }
     } finally {
       setSubmitting(false);
     }
@@ -246,6 +260,9 @@ export default function SlotBooking() {
           })}
         </div>
 
+        {slotsError && (
+          <p role="status" className="mt-4 rounded-2xl bg-gold-50 px-4 py-2.5 text-xs font-semibold text-ink/80">{slotsError}</p>
+        )}
         <div className="mt-5 grid grid-cols-2 xs:grid-cols-3 sm:grid-cols-4 gap-2">
           {TIMES.map((t) => {
             const taken = isTaken(activeDay, t, activeCampus);

@@ -269,7 +269,18 @@ export default function Login() {
               <input id={`${id}-email`} type="email" required autoComplete="email" className="input" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
             </div>
             <div>
-              <label className="label" htmlFor={`${id}-password`}>Password</label>
+              <div className="flex items-baseline justify-between gap-2">
+                <label className="label" htmlFor={`${id}-password`}>Password</label>
+                {mode === 'login' && (
+                  <Link
+                    to="/forgot-password"
+                    state={{ email: form.email }}
+                    className="text-xs font-bold text-brand-600 hover:underline"
+                  >
+                    Forgot password?
+                  </Link>
+                )}
+              </div>
               <div className="relative">
                 <input
                   id={`${id}-password`}

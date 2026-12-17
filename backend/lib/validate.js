@@ -18,6 +18,10 @@ const password = z
   .max(128, 'Password is too long')
   .refine((p) => /[a-z]/i.test(p) && /\d/.test(p), 'Password needs at least one letter and one number');
 
+const resetCode = z.string({ error: 'Enter the 6-digit code' }).trim().regex(/^\d{6}$/, 'The code is 6 digits');
+// A slot on the visit booker: 09:00 to 17:59, on the hour or half hour
+const slotTime = z.string().regex(/^(0[89]|1[0-7]):[03]0$/, 'Pick a time slot');
+
 const schemas = {
   register: z.object({
     name: required(80, 'Name'),
@@ -28,6 +32,12 @@ const schemas = {
   }),
   login: z.object({ email, password: z.string({ error: 'Password is required' }).min(1, 'Password is required').max(128) }),
   changePassword: z.object({ currentPassword: z.string().min(1).max(128), newPassword: password }),
+  // Forgot password: request a code by email, check it, then set a new password with it
+  forgotPassword: z.object({ email }),
+  verifyResetCode: z.object({ email, code: resetCode }),
+  resetPassword: z.object({ email, code: resetCode, newPassword: password }),
+  // Admissions document checklist, saved to the parent's account
+  docChecklist: z.object({ items: z.array(z.string().trim().min(1).max(40)).max(20) }),
   createUser: z.object({
     name: required(80, 'Name'),
     email,
@@ -60,8 +70,13 @@ const schemas = {
     branch: z.enum(['Chintalkunta', 'Vanasthalipuram'], { error: 'Choose a campus' }),
     childName: optional(80, "Child's name"),
     notes: optional(500, 'Notes'),
+    // Set by the slot booker; the database allows one visit per campus, date and slot
+    slotTime: slotTime.optional(),
     website: z.string().max(200).optional(),
+  }).refine((v) => !v.slotTime || /^\d{4}-\d{2}-\d{2}$/.test(v.preferredDate), {
+    message: 'Date must look like 2026-01-31', path: ['preferredDate'],
   }),
+  visitSlotsQuery: z.object({ branch: z.enum(['Chintalkunta', 'Vanasthalipuram']).optional() }),
   newsletter: z.object({ email }),
   announcement: z.object({
     title: required(120, 'Title'),

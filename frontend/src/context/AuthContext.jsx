@@ -77,7 +77,14 @@ export function AuthProvider({ children }) {
     remember(null);
   }, [remember]);
 
-  const value = useMemo(() => ({ user, loading, login, register, logout }), [user, loading, login, register, logout]);
+  // For flows where the server has already signed the user in (e.g. a password
+  // reset): just remember who they are.
+  const acceptSession = useCallback((u) => remember(u), [remember]);
+
+  const value = useMemo(
+    () => ({ user, loading, login, register, logout, acceptSession }),
+    [user, loading, login, register, logout, acceptSession]
+  );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

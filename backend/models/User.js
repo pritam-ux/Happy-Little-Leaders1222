@@ -20,6 +20,9 @@ const userSchema = new mongoose.Schema(
     failedLogins: { type: Number, default: 0 },
     lockUntil: { type: Date },
     passwordChangedAt: { type: Date },
+    // Admissions page: which documents the parent has ready (kept with the account, so it
+    // survives a new browser, another device, or clearing the browser's history)
+    docChecklist: { type: [{ type: String, maxlength: 40 }], default: undefined },
   },
   { timestamps: true, toJSON: { getters: true }, toObject: { getters: true } }
 );
@@ -54,8 +57,8 @@ userSchema.methods.recordLogin = async function () {
 };
 
 userSchema.methods.toSafeJSON = function () {
-  const { _id, name, email, role, childName, classroom, phone, createdAt } = this;
-  return { id: _id, name, email, role, childName, classroom, phone, createdAt };
+  const { _id, name, email, role, childName, classroom, phone, createdAt, docChecklist } = this;
+  return { id: _id, name, email, role, childName, classroom, phone, createdAt, docChecklist: docChecklist || [] };
 };
 
 module.exports = mongoose.model('User', userSchema);
