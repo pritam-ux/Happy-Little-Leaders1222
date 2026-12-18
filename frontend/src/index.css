@@ -484,3 +484,9 @@ h1, h2, h3, h4 {
 }
 .age-slider:hover::-webkit-slider-thumb { scale: 1.12; }
 .age-slider:focus-visible { outline: none; box-shadow: 0 0 0 4px rgba(255, 106, 0, 0.25); }
+
+/* Opening logo transition: the navbar logo stays hidden until the intro's
+   logo lands on top of it (see IntroSplash.jsx) */
+.intro-running [data-intro-logo] {
+  opacity: 0;
+}

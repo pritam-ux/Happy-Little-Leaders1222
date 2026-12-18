@@ -90,6 +90,7 @@ export default function Navbar() {
             type="button"
             onClick={() => setLogoOpen(true)}
             aria-label="View logo"
+            data-intro-logo
             className="relative flex-shrink-0 rounded-2xl focus:outline-none focus:ring-2 focus:ring-brand/40"
           >
             <span
