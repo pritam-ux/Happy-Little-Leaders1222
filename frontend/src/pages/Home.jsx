@@ -15,7 +15,6 @@ import HeroCarousel from '../components/HeroCarousel.jsx';
 import Sunburst from '../components/Sunburst.jsx';
 import Ticker from '../components/Ticker.jsx';
 import SmartImage from '../components/SmartImage.jsx';
-import PromoVideo from '../components/PromoVideo.jsx';
 import AnimatedCounter from '../components/AnimatedCounter.jsx';
 import { Blob, Sparkle, WaveDivider, CurveDivider, GradientStripe, DotGrid } from '../components/Decor.jsx';
 import { BRANCHES, PHONES, WHATSAPP_URL } from '../config.js';
@@ -81,7 +80,6 @@ export default function Home() {
       <Hero />
       <Ticker items={['Playgroup', 'Nursery', 'LKG', 'UKG', 'Daycare', 'Admissions open for 2026–27', 'Two campuses in Hyderabad']} />
       <AdmissionsBanner />
-      <PromoVideoSection />
       <FounderSection />
       <WhyChooseUs />
       <DaycareSection />
@@ -323,48 +321,6 @@ function AdmissionsBanner() {
               </Link>
             </div>
           </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function PromoVideoSection() {
-  const points = [
-    { k: '4 classes', v: 'Playgroup, Nursery, LKG and UKG' },
-    { k: 'Parent app', v: 'Class diary, attendance, calendar and fees' },
-    { k: 'Free visit', v: 'Pick a time and come say hello' },
-  ];
-  return (
-    <section className="relative overflow-hidden bg-section-warm">
-      <Blob tone="gold" size="w-80 h-80" className="-top-24 -right-16" />
-      <div className="section py-10 sm:py-16 relative grid md:grid-cols-2 gap-10 items-center">
-        <div className="order-2 md:order-1">
-          <span className="chip-gold">Watch · 36 seconds</span>
-          <h2 className="heading text-3xl sm:text-4xl mt-3 text-ink">
-            A peek inside <span className="gradient-text">Happy Little Leaders</span>
-          </h2>
-          <p className="mt-3 text-ink/80 max-w-prose">
-            Our classes, the people who care for your child, and the parent app that keeps you close to their day.
-          </p>
-          <ul className="mt-5 space-y-3">
-            {points.map((p) => (
-              <li key={p.k} className="flex gap-3">
-                <span className="mt-1 w-6 h-6 grid place-items-center rounded-full text-white font-bold text-xs flex-shrink-0"
-                      style={{ background: 'linear-gradient(135deg, #FF6A00 0%, #FF8F1F 100%)' }}>✓</span>
-                <span><span className="font-bold text-ink">{p.k}</span> <span className="text-ink/75">· {p.v}</span></span>
-              </li>
-            ))}
-          </ul>
-          <div className="mt-6 flex flex-wrap gap-3">
-            <Link to="/contact#book-visit" className="btn-primary">Book a free campus visit</Link>
-            <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="btn-secondary inline-flex items-center gap-2">
-              <WhatsAppIcon className="w-5 h-5" /> WhatsApp us
-            </a>
-          </div>
-        </div>
-        <div className="order-1 md:order-2">
-          <PromoVideo />
         </div>
       </div>
     </section>

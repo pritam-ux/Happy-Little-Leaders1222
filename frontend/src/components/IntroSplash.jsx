@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { POSTER, POSTER_WIDE, SOURCES_WIDE, pickSource } from './PromoVideo.jsx';
+import { PHONE_MAX_WIDTH, POSTER, POSTER_WIDE, SOURCES, SOURCES_WIDE, pickSource } from '../lib/promoVideo.js';
 
 const TITLE = 'Happy Little Leaders';
 const HOLD_MS = 1900; // logo and name on screen before the flight starts
@@ -18,7 +18,7 @@ function measureStart() {
   return { size, left: (vw - size) / 2, top: vh * 0.4 - size / 2 };
 }
 
-const VIDEO_START_TIMEOUT_MS = 6000; // if the video hasn't started by then, go straight to the logo
+const VIDEO_START_TIMEOUT_MS = 5000; // if the video hasn't started by then, show the Play button
 
 /**
  * Opening sequence, once per browser session: the admissions video plays full screen
@@ -57,9 +57,12 @@ function VideoScene({ onEnd }) {
   const [wide] = useState(() => window.innerWidth > window.innerHeight);
   const [src] = useState(() => wide
     ? pickSource(Math.min(window.innerWidth, (window.innerHeight * 16) / 9), SOURCES_WIDE)
-    : pickSource(Math.min(window.innerWidth, (window.innerHeight * 9) / 16)));
+    : pickSource(Math.min(window.innerWidth, (window.innerHeight * 9) / 16), SOURCES, PHONE_MAX_WIDTH));
+  const poster = wide ? POSTER_WIDE : POSTER;
+  // 'loading' → 'playing'; 'blocked' when the browser won't autoplay (iPhone Low Power Mode,
+  // autoplay switched off, some in-app browsers) — then a tap on Play starts it, with sound.
+  const [state, setState] = useState('loading');
   const [muted, setMuted] = useState(true);
-  const [started, setStarted] = useState(false);
   const ended = useRef(false);
   const end = useCallback(() => {
     if (ended.current) return;
@@ -70,13 +73,25 @@ function VideoScene({ onEnd }) {
   useEffect(() => {
     const v = ref.current;
     if (!v) return undefined;
+    v.defaultMuted = true;
     v.muted = true;
-    v.play().catch(end); // autoplay blocked (e.g. low-power mode): skip to the logo
-    const t = setTimeout(() => { if (v.currentTime === 0) end(); }, VIDEO_START_TIMEOUT_MS);
+    const p = v.play();
+    if (p && p.catch) p.catch(() => setState((s) => (s === 'playing' ? s : 'blocked')));
+    // Still nothing after a while (slow network, a silent block): offer the Play button
+    const t = setTimeout(() => setState((s) => (s === 'loading' ? 'blocked' : s)), VIDEO_START_TIMEOUT_MS);
     const onKey = (e) => { if (e.key === 'Escape') end(); };
     window.addEventListener('keydown', onKey);
     return () => { clearTimeout(t); window.removeEventListener('keydown', onKey); };
   }, [end]);
+
+  const playByTap = () => {
+    const v = ref.current;
+    if (!v) return;
+    v.muted = false; // a tap allows sound
+    setMuted(false);
+    const p = v.play();
+    if (p && p.catch) p.catch(() => { v.muted = true; setMuted(true); v.play().catch(end); });
+  };
 
   const toggleSound = () => {
     const v = ref.current;
@@ -85,6 +100,7 @@ function VideoScene({ onEnd }) {
     setMuted(v.muted);
   };
 
+  const playing = state === 'playing';
   return (
     <motion.div
       className="fixed inset-0 z-[95] overflow-hidden bg-cream"
@@ -97,28 +113,52 @@ function VideoScene({ onEnd }) {
           colours) fills the space around it: sides on wide screens, top and bottom on tall phones */}
       <div aria-hidden="true" className="absolute inset-0"
            style={{ background: 'radial-gradient(60% 45% at 50% 38%, rgba(255,194,26,0.35) 0%, rgba(255,194,26,0) 100%), linear-gradient(180deg, #FFF8EE 0%, #FFE9CF 55%, #FFB36B 100%)' }} />
+      {/* Our own copy of the poster, so the screen is never empty while the video loads or waits for a tap
+          (iOS doesn't always paint the video's poster before playback) */}
+      <img src={poster} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-contain" />
       <video
         ref={ref}
         className="absolute inset-0 h-full w-full object-contain"
         src={src}
-        poster={wide ? POSTER_WIDE : POSTER}
+        poster={poster}
+        autoPlay
         muted
         playsInline
         preload="auto"
-        onPlaying={() => setStarted(true)}
+        onPlaying={() => setState('playing')}
         onEnded={end}
         onError={end}
         aria-label="Happy Little Leaders admissions video"
       />
-      <motion.div
+
+      {state === 'blocked' && (
+        <div className="absolute inset-0 grid place-items-center pointer-events-none">
+        <motion.button
+          type="button"
+          onClick={playByTap}
+          className="pointer-events-auto inline-flex items-center gap-3 rounded-full bg-brand px-7 py-4 font-display text-xl font-extrabold text-white shadow-2xl focus-visible:outline focus-visible:outline-4 focus-visible:outline-white"
+          style={{ boxShadow: '0 10px 0 #B34200, 0 30px 50px -10px rgba(179,66,0,0.55)' }}
+          initial={{ opacity: 0, scale: 0.85 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ type: 'spring', stiffness: 260, damping: 18 }}
+        >
+          <svg width="22" height="22" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9.5-5.5z" fill="currentColor" /></svg>
+          Play video
+        </motion.button>
+        </div>
+      )}
+
+      <div
         className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-4 sm:p-6"
         style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: started ? 1 : 0, y: started ? 0 : 10 }}
-        transition={{ duration: 0.4, delay: 0.6, ease: EASE_OUT }}
       >
-        <button type="button" onClick={toggleSound} aria-pressed={!muted}
-                className="h-11 px-4 inline-flex items-center gap-2 rounded-full bg-white/85 text-ink text-sm font-bold shadow-lg backdrop-blur hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand">
+        <motion.button type="button" onClick={toggleSound} aria-pressed={!muted}
+                className="h-11 px-4 inline-flex items-center gap-2 rounded-full bg-white/85 text-ink text-sm font-bold shadow-lg backdrop-blur hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: playing ? 1 : 0, y: playing ? 0 : 10 }}
+                transition={{ duration: 0.4, delay: playing ? 0.6 : 0, ease: EASE_OUT }}
+                style={{ pointerEvents: playing ? 'auto' : 'none' }}
+                tabIndex={playing ? 0 : -1}>
           <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
             <path d="M2 6h3l4-3v10l-4-3H2z" fill="currentColor" />
             {muted
@@ -126,13 +166,17 @@ function VideoScene({ onEnd }) {
               : <path d="M11.5 5.5a3.5 3.5 0 0 1 0 5M13 3.5a6 6 0 0 1 0 9" stroke="currentColor" strokeWidth="1.4" fill="none" strokeLinecap="round" />}
           </svg>
           {muted ? 'Sound on' : 'Mute'}
-        </button>
-        <button type="button" onClick={end}
-                className="h-11 px-5 inline-flex items-center gap-2 rounded-full bg-ink/85 text-white text-sm font-bold shadow-lg backdrop-blur hover:bg-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand">
+        </motion.button>
+        {/* Skip is there from the start, so nobody is ever stuck on the opening */}
+        <motion.button type="button" onClick={end}
+                className="h-11 px-5 inline-flex items-center gap-2 rounded-full bg-ink/85 text-white text-sm font-bold shadow-lg backdrop-blur hover:bg-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.4, delay: 0.4, ease: EASE_OUT }}>
           Skip
           <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2.5v11l7-5.5zM11.5 2.5h2v11h-2z" fill="currentColor" /></svg>
-        </button>
-      </motion.div>
+        </motion.button>
+      </div>
     </motion.div>
   );
 }

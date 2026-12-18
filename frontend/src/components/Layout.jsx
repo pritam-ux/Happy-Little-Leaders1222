@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Component, useCallback, useEffect, useRef, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { motion, MotionConfig, useReducedMotion, useScroll, useSpring } from 'framer-motion';
 import Navbar from './Navbar.jsx';
@@ -10,6 +10,18 @@ import IntroSplash from './IntroSplash.jsx';
 import useSpatialCards from '../hooks/useSpatialCards.js';
 import useRevealAll from '../hooks/useRevealAll.js';
 import useScrollReveal from '../hooks/useScrollReveal.js';
+
+/** If the opening ever throws, drop it and show the site instead of a blank screen. */
+class IntroBoundary extends Component {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch() {
+    document.documentElement.classList.remove('intro-running');
+    document.body.style.overflow = '';
+    this.props.onFail();
+  }
+  render() { return this.state.failed ? null : this.props.children; }
+}
 
 // Strong ease-out: moves at once, settles softly
 const EASE_OUT = [0.23, 1, 0.32, 1];
@@ -54,6 +66,7 @@ export default function Layout() {
   }, [intro]);
   const revealPage = useCallback(() => setReady(true), []);
   const endIntro = useCallback(() => setIntro(false), []);
+  const failIntro = useCallback(() => { setReady(true); setIntro(false); }, []);
 
   useScrollReveal(rootRef, pathname, playful && ready);
   useSpatialCards(rootRef, playful);
@@ -80,7 +93,7 @@ export default function Layout() {
           </motion.div>
         </main>
         <Footer />
-        {intro && <IntroSplash onReveal={revealPage} onDone={endIntro} />}
+        {intro && <IntroBoundary onFail={failIntro}><IntroSplash onReveal={revealPage} onDone={endIntro} /></IntroBoundary>}
         <FloatingActions />
         {playful && <FloatingCritters />}
         {playful && <RollingPanda />}
